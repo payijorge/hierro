@@ -363,7 +363,8 @@ export function ajustes(e, ui, ahora) {
     <section class="tarjeta"><h2>Peso de la barra</h2><p class="nota">Para calcular los discos y el calentamiento.</p>${chips('barra', [[20, '20 kg'], [15, '15 kg'], [10, '10 kg']], e.ajustes.barra, 'Peso de la barra')}</section>
     <section class="tarjeta"><h2>Aviso del descanso</h2>${chips('sonido', [[true, 'Sonido y vibración'], [false, 'Solo vibración']], e.ajustes.sonido, 'Aviso')}</section>
     <section class="tarjeta"><h2>Copia de seguridad</h2><p class="nota">Tus datos solo están en este móvil. Guarda una copia de vez en cuando por si lo pierdes o lo cambias. ${e.ultimaCopia ? `Última copia: ${L.haceCuanto(e.ultimaCopia, ahora)}.` : 'Todavía no has guardado ninguna.'}</p>
-      <button class="boton" data-a="exportar">Guardar copia</button><label class="boton">Recuperar copia<input class="oculto" type="file" accept=".json,application/json" data-c="importar"></label></section>`;
+      <button class="boton" data-a="exportar">Guardar copia</button><label class="boton">Recuperar copia<input class="oculto" type="file" accept=".json,application/json" data-c="importar"></label></section>
+    <p class="nota centro" id="version"></p>`;
 }
 
 /* ---------- Gráficas ---------- */

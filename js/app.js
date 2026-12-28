@@ -77,6 +77,7 @@ function pintar() {
   }
   rutaAnterior = clave;
   pantallaEncendida(ruta === 'entreno');
+  if (ruta === 'ajustes') globalThis.caches?.keys().then((k) => { const n = k.map((x) => /^hierro-(\d+)$/.exec(x)?.[1]).filter(Boolean).sort((a, b) => a - b).at(-1); if (n && $('version')) $('version').textContent = `Versión ${n}`; }).catch(() => {});
 }
 addEventListener('hashchange', () => { navegado = true; if (dialogo.open) dialogo.close(); pintar(); });
 addEventListener('scroll', () => { if (rutaAnterior !== null) alturas.set(rutaAnterior, scrollY); }, { passive: true });
@@ -573,5 +574,15 @@ navigator.storage?.persist?.().catch(() => {});
 
 // En el ordenador (localhost) no se activa, para ver los cambios al momento. Con ?sw se fuerza.
 if ('serviceWorker' in navigator && (location.hostname !== 'localhost' || location.search.includes('sw'))) {
-  navigator.serviceWorker.register('sw.js').catch(console.error);
+  const sw = navigator.serviceWorker;
+  let nueva = false, habia = !!sw.controller;
+  // La versión nueva entra sola, pero nunca en mitad de un entreno ni mientras se escribe.
+  const ocupado = () => dialogo.open || ui.tecla || ui.editando || ['entreno', 'fin'].includes(partes()[0]) || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+  const estrenar = () => { if (nueva && !ocupado()) { nueva = false; location.reload(); } };
+  sw.addEventListener('controllerchange', () => { nueva = habia; habia = true; estrenar(); });
+  addEventListener('hashchange', estrenar);
+  sw.register('sw.js', { updateViaCache: 'none' }).then((r) => {
+    // Al volver a la app sin haberla cerrado, el móvil no busca cambios: se le pide.
+    document.addEventListener('visibilitychange', () => { estrenar(); if (!document.hidden && navigator.onLine) r.update().catch(() => {}); });
+  }).catch(console.error);
 }
