@@ -21,7 +21,7 @@ const trazo = (d, c = '') => crudo(`<svg class="ic ${c}" viewBox="0 0 24 24" ari
 export const IC = {
   mas: trazo('M12 5v14M5 12h14'), menos: trazo('M5 12h14'), hecho: trazo('M5 12.5l4.5 4.5L19 7.5'),
   atras: trazo('M15 5l-7 7 7 7'), sigue: trazo('M9 5l7 7-7 7'), arriba: trazo('M6 14l6-6 6 6'), abajo: trazo('M6 10l6 6 6-6'),
-  quitar: trazo('M6 6l12 12M18 6L6 18'), ajustes: trazo('M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5'), puntos: trazo('M12 5.500v.01M12 12v.01M12 18.500v.01', 'gordo'),
+  quitar: trazo('M6 6l12 12M18 6L6 18'), ajustes: trazo('M10.1 5.2L10.4 2.5L13.6 2.5L13.9 5.2L15.5 5.8L17.5 4.2L19.8 6.5L18.2 8.5L18.8 10.1L21.5 10.4L21.5 13.6L18.8 13.9L18.2 15.5L19.8 17.5L17.5 19.8L15.5 18.2L13.9 18.8L13.6 21.5L10.4 21.5L10.1 18.8L8.5 18.2L6.5 19.8L4.2 17.5L5.8 15.5L5.2 13.9L2.5 13.6L2.5 10.4L5.2 10.1L5.8 8.5L4.2 6.5L6.5 4.2L8.5 5.8ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'), puntos: trazo('M12 5.500v.01M12 12v.01M12 18.500v.01', 'gordo'),
   inicio: trazo('M4 11l8-7 8 7v8.500a.5.5 0 0 1-.5.5H15v-6H9v6H4.500a.5.5 0 0 1-.5-.5z'), rutinas: trazo('M9 4h6v3H9zM9 5.500H6V20h12V5.500h-3M9 12h6M9 16h4'),
   progreso: trazo('M4 20V13M10 20V8M16 20v-9M22 20H2M20 20V4'), pesa: trazo('M2.500 12h19M6 7v10M9 5v14M15 5v14M18 7v10'),
   llama: trazo('M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2.500-6.500C10 9 11 9 12 3z'), trofeo: trazo('M7 4h10v5a5 5 0 0 1-10 0zM7 5H3.500c0 3.500 1.500 5 4 5M17 5h3.500c0 3.500-1.500 5-4 5M12 14v4M8 20h8'),
@@ -36,7 +36,9 @@ const fechaCorta = (ms) => fmt({ day: 'numeric', month: 'short' }).format(ms).re
 const nombreMes = (ms) => mayus(fmt({ month: 'long', year: 'numeric' }).format(ms).replace(' de ', ' '));
 const plural = (n, uno, varios) => `${L.num(n)} ${n === 1 ? uno : varios}`;
 const mini = (ej, k) => html`<span class="mini">${crudo(figura(ej, k))}</span>`;
-const cab = (titulo, extra, volver = true) => html`<header class="cab">${volver && html`<button class="redondo" data-a="volver" aria-label="Volver">${IC.atras}</button>`}<h1>${titulo}</h1>${extra}</header>`;
+const rueda = () => html`<a class="redondo rueda" href="#/ajustes" aria-label="Ajustes">${IC.ajustes}</a>`;
+// Las pantallas del menú de abajo no llevan flecha de volver y sí la rueda de ajustes.
+const cab = (titulo, extra, volver = true) => html`<header class="cab">${volver && html`<button class="redondo" data-a="volver" aria-label="Volver">${IC.atras}</button>`}<h1>${titulo}</h1>${extra}${!volver && rueda()}</header>`;
 const chips = (accion, lista, activo, rotulo) => html`<div class="chips" role="group" aria-label="${rotulo}">${lista.map(([v, t]) => html`<button data-a="${accion}" data-v="${String(v)}" aria-pressed="${String(String(v) === String(activo))}">${t}</button>`)}</div>`;
 const gruposDe = (e, ejercicios) => {
   const g = L.seriesGrupo(e, [{ ejercicios: ejercicios.map((x) => ({ ej: x.ej, series: Array.isArray(x.series) ? x.series : Array(x.series).fill({ t: 'N' }) })) }]);
@@ -70,7 +72,7 @@ export function inicio(e, ui, ahora) {
     <header class="arriba">
       <a class="nivel" href="#/logros">${emblema(c.rango, c.nivel)}<span><b>${c.rango.nombre}</b><i class="barra"><i style="width:${Math.round((c.tiene / c.pide) * 100)}%"></i></i></span></a>
       <a class="racha ${r ? 'viva' : ''}" href="#/logros" aria-label="Racha: ${plural(r, 'semana', 'semanas')}">${IC.llama}<b>${r}</b></a>
-      <a class="redondo" href="#/ajustes" aria-label="Ajustes">${IC.ajustes}</a>
+      ${rueda()}
     </header>
     ${a ? html`<section class="heroe">
       <div class="heroe-cuerpo">${mapa(L.seriesPorMusculo(e, a.ejercicios))}</div>
@@ -378,11 +380,15 @@ export function logros(e, ahora) {
 }
 export function ajustes(e, ui, ahora) {
   return html`${cab('Ajustes')}
+    <h3 class="apartado">Entreno</h3>
     <section class="tarjeta"><h2>Entrenos por semana</h2>${chips('meta', [2, 3, 4, 5, 6].map((n) => [n, n]), e.ajustes.meta, 'Meta semanal')}</section>
     <section class="tarjeta"><h2>Peso de la barra</h2><p class="nota">Para calcular los discos y el calentamiento.</p>${chips('barra', [[20, '20 kg'], [15, '15 kg'], [10, '10 kg']], e.ajustes.barra, 'Peso de la barra')}</section>
+    <h3 class="apartado">Descansos</h3>
     <section class="tarjeta"><h2>Cuenta atrás del descanso</h2>${chips('auto', [[false, 'Solo si la pongo yo'], [true, 'Sola en cada serie']], e.ajustes.auto, 'Cuenta atrás')}</section>
     <section class="tarjeta"><h2>Aviso del descanso</h2>${chips('sonido', [[true, 'Sonido y vibración'], [false, 'Solo vibración']], e.ajustes.sonido, 'Aviso')}</section>
+    <h3 class="apartado">Aspecto</h3>
     <section class="tarjeta"><h2>Dibujos de los ejercicios</h2>${chips('mover', [[true, 'En movimiento'], [false, 'Quietos']], ui.mueve, 'Dibujos')}</section>
+    <h3 class="apartado">Tus datos</h3>
     <section class="tarjeta"><h2>Copia de seguridad</h2><p class="nota">Tus datos solo están en este móvil. Guarda una copia de vez en cuando por si lo pierdes o lo cambias. ${e.ultimaCopia ? `Última copia: ${L.haceCuanto(e.ultimaCopia, ahora)}.` : 'Todavía no has guardado ninguna.'}</p>
       <button class="boton" data-a="exportar">Guardar copia</button><label class="boton">Recuperar copia<input class="oculto" type="file" accept=".json,application/json" data-c="importar"></label></section>
     <div class="marca"><img src="iconos/vulcano-192.png" width="96" height="96" alt=""><b>Chango&gt;Mati</b><small>Y punto.</small><small id="version"></small></div>`;
