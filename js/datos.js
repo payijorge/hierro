@@ -32,15 +32,14 @@ export const MUSCULOS = {
 };
 
 // Grupos para filtrar y para el objetivo de series por semana.
-// Cada músculo tiene su color en toda la app. color: el fondo; fuerte: el músculo pintado encima.
 export const GRUPOS = {
-  pecho: { nombre: 'Pecho', musculos: ['pecho'], meta: 12, color: '#ff6a55', fuerte: '#b3122b' },
-  espalda: { nombre: 'Espalda', musculos: ['dorsal', 'trapecio', 'lumbar'], meta: 12, color: '#4aa8ff', fuerte: '#0a3fb5' },
-  hombro: { nombre: 'Hombro', musculos: ['delt-lateral', 'delt-frontal', 'delt-posterior'], meta: 12, color: '#ffd23f', fuerte: '#d9480f' },
-  biceps: { nombre: 'Bíceps', musculos: ['biceps', 'antebrazo'], meta: 8, color: '#2fbf71', fuerte: '#075e36' },
-  triceps: { nombre: 'Tríceps', musculos: ['triceps'], meta: 8, color: '#c3a0ff', fuerte: '#5a1fc0' },
-  pierna: { nombre: 'Pierna', musculos: ['cuadriceps', 'femoral', 'gluteo', 'gemelo', 'aductor'], meta: 12, color: '#4fe3e8', fuerte: '#00627a' },
-  abdomen: { nombre: 'Abdomen', musculos: ['abdomen', 'oblicuos'], meta: 6, color: '#ff6fb5', fuerte: '#a30f5f' },
+  pecho: { nombre: 'Pecho', musculos: ['pecho'], meta: 12 },
+  espalda: { nombre: 'Espalda', musculos: ['dorsal', 'trapecio', 'lumbar'], meta: 12 },
+  hombro: { nombre: 'Hombro', musculos: ['delt-lateral', 'delt-frontal', 'delt-posterior'], meta: 12 },
+  biceps: { nombre: 'Bíceps', musculos: ['biceps', 'antebrazo'], meta: 8 },
+  triceps: { nombre: 'Tríceps', musculos: ['triceps'], meta: 8 },
+  pierna: { nombre: 'Pierna', musculos: ['cuadriceps', 'femoral', 'gluteo', 'gemelo', 'aductor'], meta: 12 },
+  abdomen: { nombre: 'Abdomen', musculos: ['abdomen', 'oblicuos'], meta: 6 },
 };
 
 // id | nombre | tipo | descanso (s) | principales | secundarios | técnica (3 pasos) | error típico

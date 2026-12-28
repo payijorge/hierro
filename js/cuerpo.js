@@ -1,6 +1,5 @@
 // Mapa del cuerpo por delante y por detrás. Dibujo propio: cada mitad derecha se refleja.
-// El calor va de 0 (apagado) a 1 (el color del músculo, entero).
-import { GRUPOS } from './datos.js';
+// El calor va de 0 (hierro frío) a 1 (al rojo).
 
 const SILUETA = 'M100 50 L110 51 C110 66 118 73 139 77 C158 77 170 91 169 109 C173 123 176 139 174 154 C182 170 184 192 180 212 C185 221 186 236 181 245 C175 249 169 241 168 231 C167 225 167 219 167 213 C159 196 151 180 151 160 C147 148 145 134 144 119 C141 135 136 150 134 166 C134 180 140 191 142 206 C152 228 154 268 146 302 C144 311 144 318 145 326 C148 347 143 371 136 393 C135 403 137 410 143 419 C146 427 140 430 130 430 L116 430 C112 424 116 412 117 402 C112 384 105 364 106 344 C106 332 109 322 108 312 C104 290 101 250 101 226 L100 226 Z';
 
@@ -41,24 +40,23 @@ const DETRAS = [
   ['gemelo', 'M127 327 C130 318 140 319 143.500 328 C147 345 142 362 134.500 374 C129 363 126 345 127 327Z'],
 ];
 
-// Cada músculo se enciende de su color: 0 es apagado y 1, el color entero.
-const APAGADO = [44, 74, 87];
-const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const TONO = Object.fromEntries(Object.values(GRUPOS).flatMap((g) => g.musculos.map((m) => [m, rgb(g.color)])));
-export function color(calor, m) {
-  const x = Math.min(1, Math.max(0, calor || 0)), k = x < 0.03 ? 0 : 0.2 + 0.8 * x;
-  return `rgb(${APAGADO.map((c, i) => Math.round(c + (TONO[m][i] - c) * k)).join()})`;
+const COLORES = [[74, 77, 84], [122, 44, 26], [214, 62, 22], [255, 122, 26], [255, 208, 112]];
+export function color(calor) {
+  const x = Math.min(1, Math.max(0, calor || 0)) * (COLORES.length - 1);
+  const i = Math.min(COLORES.length - 2, Math.floor(x));
+  return `rgb(${COLORES[i].map((c, k) => Math.round(c + (COLORES[i + 1][k] - c) * (x - i))).join()})`;
 }
 
 const mitad = (piezas, calor) => piezas.map(([m, d]) =>
-  `<path d="${d}" fill="${color(calor[m], m)}"${calor[m] > 0.03 ? ' class="arde"' : ''}/>`).join('');
+  `<path d="${d}" fill="${color(calor[m])}"${calor[m] > 0.45 ? ' class="arde"' : ''}/>`).join('');
 
-const CABEZA = [
-  '<path class="sil" d="M100 6 C115 6 120 18 119 30 C118 44 109 57 100 58 C91 57 82 44 81 30 C80 18 85 6 100 6Z"/>',
-  '<path class="sil" d="M100 6 C115 6 120 18 119 31 C118 43 111 53 100 54 C89 53 82 43 81 31 C80 18 85 6 100 6Z"/>',
-];
-const reflejar = (lado) => `${lado}<g transform="translate(200 0) scale(-1 1)">${lado}</g>`;
-const cara = (piezas, calor, dx, detras) => `<g transform="translate(${dx} 0)">${reflejar(`<path class="sil" d="${SILUETA}"/>${mitad(piezas, calor)}`)}${CABEZA[+detras]}</g>`;
+function cara(piezas, calor, dx, detras) {
+  const lado = `<path class="sil" d="${SILUETA}"/>${mitad(piezas, calor)}`;
+  const cabeza = detras
+    ? '<path class="sil cab-c" d="M100 6 C115 6 120 18 119 31 C118 43 111 53 100 54 C89 53 82 43 81 31 C80 18 85 6 100 6Z"/>'
+    : '<path class="sil cab-c" d="M100 6 C115 6 120 18 119 30 C118 44 109 57 100 58 C91 57 82 44 81 30 C80 18 85 6 100 6Z"/>';
+  return `<g transform="translate(${dx} 0)">${lado}<g transform="translate(200 0) scale(-1 1)">${lado}</g>${cabeza}</g>`;
+}
 
 // ver: 'ambas' | 'delante' | 'detras'
 export function cuerpo(calor, { ver = 'ambas', etiqueta = '' } = {}) {
@@ -67,14 +65,3 @@ export function cuerpo(calor, { ver = 'ambas', etiqueta = '' } = {}) {
   return `<svg class="cuerpo" viewBox="${ver === 'ambas' ? '0 0 360 436' : '10 0 180 436'}" ${etiqueta ? `role="img" aria-label="${etiqueta}"` : 'aria-hidden="true"'}>${caras}</svg>`;
 }
 export const ladoDe = (musculo) => (DELANTE.some(([m]) => m === musculo) ? 'delante' : 'detras');
-
-// Un trozo del cuerpo muy de cerca, para los botones grandes de cada músculo.
-const CORTES = {
-  pecho: [0, '44 56 112 112'], espalda: [1, '32 58 136 136'], hombro: [0, '94 46 88 88'], biceps: [0, '124 100 66 66'],
-  triceps: [1, '126 96 66 66'], pierna: [0, '44 202 112 112'], abdomen: [0, '50 118 100 100'],
-};
-export function zona(grupo) {
-  const [detras, caja] = CORTES[grupo], suyos = GRUPOS[grupo].musculos;
-  const lado = `<path class="zs" d="${SILUETA}"/>${(detras ? DETRAS : DELANTE).map(([m, d]) => `<path class="${suyos.includes(m) ? 'z1' : 'z0'}" d="${d}"/>`).join('')}`;
-  return `<svg class="zona-c" viewBox="${caja}" aria-hidden="true">${reflejar(lado)}${CABEZA[detras].replace('sil', 'zs')}</svg>`;
-}
