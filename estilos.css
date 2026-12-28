@@ -90,14 +90,14 @@ section > .titulo { padding: 0 2px; } section:has(> .titulo + .carril), section:
 .racha.viva { color: var(--brasa2); } .racha.viva .ic, .fuego .ic { fill: #ff8a3d; stroke: #ffc46b; } .pesito .chispa polyline { stroke: var(--lila); } .pesito .chispa circle { fill: var(--lila); }
 .heroe { position: relative; margin-top: 4px; padding: 22px 18px 18px; border-radius: 22px; background: linear-gradient(155deg, #24507d, #1f3650 50%, var(--t1)); overflow: hidden; }
 .heroe h1 { font: 800 50px/.98 var(--cond); margin: 4px 0 8px; max-width: 58%; overflow-wrap: anywhere; }
-.heroe .pregunta { font-size: 42px; } .heroe .sobre { color: var(--brasa2); font-weight: 600; } .heroe-musc { max-width: 56%; margin-bottom: 14px; }
+.heroe .sobre { color: var(--brasa2); font-weight: 600; }
 .heroe-cuerpo { position: absolute; right: 2px; top: 12px; width: 45%; } .heroe .datos { max-width: 58%; }
 .heroe .tira { margin-top: 18px; } .heroe .mini { background: rgb(255 255 255 / .07); }
 .semana { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; }
 .semana span { display: block; text-align: center; font-size: 13px; color: var(--suave); margin-bottom: 5px; }
 .semana a, .semana i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--t2); color: var(--suave); font-size: 15px; }
 .semana a { background: var(--hecho); color: var(--sobre-hecho); } .semana .hoy > :last-child { box-shadow: 0 0 0 2px var(--t1), 0 0 0 4px var(--suave); }
-.recu { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: center; } .lista-calor { margin-top: 10px; font-size: 15px; } .lista-calor li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; } .lista-calor span { color: var(--suave); }
+.recu { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: center; } .lista-calor { margin-top: 10px; font-size: 15px; } .lista-calor li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; } .lista-calor span { color: var(--suave); } .lista-calor b { white-space: nowrap; }
 .carril { display: flex; gap: 10px; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 16px; } .carril::-webkit-scrollbar { display: none; }
 .carta { flex: none; width: 136px; padding: 14px; border-radius: var(--r); background: var(--t1); scroll-snap-align: start; } .carta .cuerpo { width: 86px; margin: 0 auto 10px; } .carta b { display: block; } .carta small { font-size: 13px; }
 .carta:active { background: var(--t2); }

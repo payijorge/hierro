@@ -62,7 +62,6 @@ export function inicio(e, ui, ahora) {
   const c = L.carrera(e, ahora), r = racha(e, ahora);
   const a = e.activa && !L.sinEstrenar(e.activa) ? e.activa : null;
   const f = L.fatiga(e, ahora), semana = L.sesionesDeSemana(e, ahora), lunes = L.inicioSemana(ahora);
-  const hoyHecho = semana.some((s) => !L.diasEntre(s.inicio, ahora));
   const ult = [...e.sesiones].sort((a, b) => b.inicio - a.inicio)[0];
   const ultima = (id) => e.sesiones.filter((s) => s.rutinaId === id).reduce((m, s) => Math.max(m, s.inicio), 0);
   const calientes = Object.entries(f).filter(([, v]) => v > 0.05).sort((a, b) => b[1] - a[1]);
@@ -74,19 +73,13 @@ export function inicio(e, ui, ahora) {
       <a class="racha ${r ? 'viva' : ''}" href="#/logros" aria-label="Racha: ${plural(r, 'semana', 'semanas')}">${IC.llama}<b>${r}</b></a>
       ${rueda()}
     </header>
-    ${a ? html`<section class="heroe">
+    ${a && html`<section class="heroe">
       <div class="heroe-cuerpo">${mapa(L.seriesPorMusculo(e, a.ejercicios))}</div>
       <p class="sobre">Lo tienes a medias</p>
       <h1>${a.nombre}</h1>
       <ul class="datos"><li><b>${a.ejercicios.length}</b> ${ejs(a)}</li><li><b>${L.hechasDe(a)}</b> ${L.hechasDe(a) === 1 ? 'serie hecha' : 'series hechas'}</li></ul>
       <div class="tira">${a.ejercicios.map((x) => mini(L.buscarEjercicio(e, x.ej)))}</div>
       <a class="boton principal" href="#/entreno">Seguir entreno</a>
-    </section>` : html`<section class="heroe">
-      <div class="heroe-cuerpo">${crudo(cuerpo(f))}</div>
-      <p class="sobre">${hoyHecho ? 'Hoy ya has entrenado' : 'Tú mandas'}</p>
-      <h1 class="pregunta">¿Qué entrenas hoy?</h1>
-      <p class="heroe-musc">Elige músculos y ve añadiendo ejercicios.</p>
-      <button class="boton principal" data-a="central">Empezar</button>
     </section>`}
     <section class="tarjeta">
       <div class="titulo"><h2>Esta semana</h2><span class="dato"><b>${semana.length}</b> de ${e.ajustes.meta}</span></div>
@@ -98,7 +91,7 @@ export function inicio(e, ui, ahora) {
       <div class="titulo"><h2>Recuperación</h2>${IC.sigue}</div>
       <div class="recu">${crudo(cuerpo(f))}<div>${calientes.length ? html`<p>${calientes[0][1] > 0.5 ? html`<b>${MUSCULOS[calientes[0][0]].nombre}</b> sigue cansado.` : 'Casi todo descansado: puedes darle a lo que quieras.'}</p>
         <ul class="lista-calor">${calientes.slice(0, 4).map(([m, v]) => html`<li><span>${MUSCULOS[m].nombre}</span><b>${Math.round((1 - v) * 100)} %</b></li>`)}</ul>` : html`<p>Todo descansado. Lo que entrenes se irá encendiendo, de azul a rosa, y se apagará con los días.</p>`}</div></div></a>
-    ${e.rutinas.length > 0 && html`<section><div class="titulo"><h2>O sigue una rutina</h2></div><div class="carril">
+    ${e.rutinas.length > 0 && html`<section><div class="titulo"><h2>Tus rutinas</h2></div><div class="carril">
       ${e.rutinas.map((x) => {
         const s = L.seriesPorMusculo(e, x.ejercicios), d = L.descansado(f, Object.keys(s).filter((m) => s[m] >= 3));
         return html`<a class="carta" href="#/rutina/${x.id}">${mapa(s)}<b>${x.nombre}</b><small>${ultima(x.id) ? L.haceCuanto(ultima(x.id), ahora) : 'sin estrenar'}</small><small class="${d < 50 ? 'caliente' : 'frio'}">${d} % descansado</small></a>`;
