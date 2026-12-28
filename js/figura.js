@@ -164,6 +164,7 @@ const MUEBLE = {
   prensa: () => pata([20, 184], [100, 184]) + pata([96, 176], [170, 96]) + cojin([22, 122], [58, 158]) + cojin([60, 162], [84, 160]),
   hack: () => pata([40, 184], [140, 184]) + pata([36, 28], [112, 176]) + cojin([52, 48], [80, 100], 7),
   predicador: () => pata([84, 150], [84, 184]) + pata([118, 116], [118, 184]) + cojin([66, 150], [96, 150]) + cojin([100, 94], [130, 122]),
+  apoyoT: () => '<rect class="maq" x="30" y="177" width="62" height="8" rx="2"/>' + pata([117, 100], [98, 182]) + pata([117, 102], [182, 184]) + cojin([108, 106], [129, 88], 9),
   escalon: () => '<rect class="maq" x="84" y="176" width="42" height="9" rx="2"/>',
   barraFija: () => '<rect class="maq" x="60" y="6" width="80" height="5" rx="2.500"/>',
 };
@@ -183,7 +184,12 @@ function equipo(e, x, p) {
   if (e.con === 'barraCadera') { const b = sum(x.c, x.f, 13); detras += disco(b[0], b[1], 21); delante += `<circle class="eje" cx="${f1(b[0])}" cy="${f1(b[1])}" r="3.200"/>`; }
   if (e.con === 'mancuerna') { delante += manc(x.m, e.gira ?? 0); }
   if (e.con === 'palanca') { medio += `<path class="pal" d="M${P(e.eje)}L${P(x.m)}"/>` + polea(e.eje); delante += `<path class="agarre" d="M${P(sum(x.m, [0, -6]))}L${P(sum(x.m, [0, 6]))}"/>`; }
-  if (e.con === 'barraT') {
+  if (e.con === 'barraT' && e.yugo) {
+    // Los agarres van por encima de la barra y los discos quedan en la punta, más bajos.
+    const d = uni([x.m[0] - e.eje[0], x.m[1] - e.eje[1]]), q = sum(x.m, [-d[1], d[0]], 13), k = sum(q, d, 9), g = f1(Math.atan2(d[1], d[0]) * 180 / Math.PI);
+    medio += `<path class="pal" d="M${P(e.eje)}L${P(sum(q, d, 20))}M${P(q)}L${P(x.m)}"/>` + polea(e.eje);
+    delante += `<g transform="translate(${P(k)}) rotate(${g})"><rect class="dis" x="-4" y="-16" width="7" height="32" rx="2.500"/><rect class="dis" x="4" y="-16" width="7" height="32" rx="2.500"/></g><path class="agarre" d="M${P(sum(x.m, [-4, -3]))}L${P(sum(x.m, [4, 3]))}"/>`;
+  } else if (e.con === 'barraT') {
     // Un extremo apoyado en el suelo, detrás; los discos van delante de las manos y se ven de canto.
     const d = uni([x.m[0] - e.eje[0], x.m[1] - e.eje[1]]), k = sum(x.m, d, 16), fin = sum(x.m, d, 30), g = f1(Math.atan2(d[1], d[0]) * 180 / Math.PI);
     medio += `<path class="pal" d="M${P(e.eje)}L${P(fin)}"/>` + polea(e.eje);
@@ -236,6 +242,7 @@ export const POSTURAS = {
   'jalon-cerrado': hace({ c: [90, 138], t: -8, p: [130, 176] }, [97, 40], [101, 92], { mueble: 'asiento', polea: [104, 14] }),
   dominadas: { v: 'espalda', cuelga: 1, con: 'fija', codo: [0.6, 1], sinSuelo: 1, A: { y: 114, m: [38, -47] }, B: { y: 84, m: [38, -17] } },
   'remo-barra': hace(inclinado, [124, 132], [104, 104], { con: 'barra' }),
+  'remo-t-apoyo': hace({ c: [84, 104], t: 50, p: [50, 172] }, [146, 117], [123, 102], { mueble: 'apoyoT', con: 'barraT', yugo: 1, eje: [96, 170] }),
   'remo-t': hace({ ...inclinado, t: 52 }, [122, 124], [108, 100], { con: 'barraT', eje: [22, 180] }),
   'remo-mancuerna': { mueble: 'bancoR', con: 'mancuerna', A: { c: [84, 100], t: 74, p: [82, 176], p2: [64, 174], m: [128, 138], m2: [142, 134] }, B: { c: [84, 100], t: 72, p: [82, 176], p2: [64, 174], m: [104, 104], m2: [142, 134] } },
   'remo-polea': { polea: [176, 116], mueble: 'asiento', A: { c: [84, 138], t: 14, p: [148, 158], m: [142, 112] }, B: { c: [84, 138], t: -6, p: [148, 158], m: [100, 118] }, pie: -60 },
