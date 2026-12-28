@@ -80,6 +80,7 @@ encogimientos|Encogimientos con mancuernas|mancuerna|60|trapecio|antebrazo|De pi
   biceps: `
 curl-barra|Curl con barra|barra|75|biceps|antebrazo|De pie, codos pegados al cuerpo.;Sube la barra sin mover los codos.;Baja despacio hasta estirar el brazo.|Echar la espalda atrás para subirla.
 curl-mancuernas|Curl con mancuernas|mancuerna|60|biceps|antebrazo|De pie, palmas hacia delante.;Sube las mancuernas sin mover los codos.;Aprieta arriba y baja despacio.|Adelantar los codos al subir.
+curl-sentado|Curl de bíceps sentado|mancuerna|60|biceps|antebrazo|Espalda apoyada, brazos colgando y palmas hacia delante.;Sube las mancuernas sin mover los codos.;Aprieta arriba y baja despacio hasta estirar.|Despegar la espalda del respaldo para ayudarse.
 curl-inclinado|Curl en banco inclinado|mancuerna|60|biceps|antebrazo|Banco a unos 45 grados y brazos colgando atrás.;Sube sin adelantar los codos.;Baja hasta estirar del todo.|Despegar los hombros del banco.
 curl-martillo|Curl martillo|mancuerna|60|biceps,antebrazo||Palmas enfrentadas, como si sujetaras un martillo.;Sube sin mover los codos.;Baja controlando.|Balancear el cuerpo.
 curl-predicador|Curl predicador en máquina|maquina|60|biceps|antebrazo|Axilas bien apoyadas en el borde del cojín.;Sube hasta apretar el bíceps.;Baja despacio casi hasta estirar.|Estirar de golpe abajo.

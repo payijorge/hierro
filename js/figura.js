@@ -243,6 +243,7 @@ export const POSTURAS = {
 
   'curl-barra': hace(dePie, [105, 98], [114, 50], { con: 'barra', r: 15 }),
   'curl-mancuernas': hace(dePie, [105, 98], [114, 50], { con: 'mancuerna' }),
+  'curl-sentado': hace(sentado, [95, 141], [105, 94], { mueble: 'silla', con: 'mancuerna' }),
   'curl-martillo': hace(dePie, [104, 98], [115, 50], { con: 'mancuerna', gira: 60 }),
   'curl-polea': hace(dePie, [108, 97], [114, 50], { polea: [170, 170] }),
   'curl-inclinado': hace(inclin, [76, 161], [90, 107], { mueble: 'inclinado', con: 'mancuerna' }),
