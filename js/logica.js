@@ -53,16 +53,32 @@ export function crono(ms) {
 
 /* ---------- Ejercicios ---------- */
 const PORID = new Map(EJERCICIOS.map((e) => [e.id, e]));
+// Unilateral: el mismo ejercicio con un brazo o una pierna cada vez. Lleva "~1" en el id, así tiene su propio historial.
+const UNI = '~1';
+export const baseDe = (id) => (id.endsWith(UNI) ? id.slice(0, -UNI.length) : id);
+export const esUni = (id) => id.endsWith(UNI);
+export const cambiarLado = (id) => (esUni(id) ? baseDe(id) : id + UNI);
+// Fuera los que ya se hacen con un lado o no tiene sentido hacerlos así.
+const SIN_UNI = new Set(['remo-mancuerna', 'zancadas', 'bulgara', 'elevaciones-laterales-polea', 'hack', 'encogimientos']);
+export const admiteUni = (ej) => ['maquina', 'polea', 'mancuerna'].includes(ej.tipo) && ej.grupo !== 'abdomen' && !SIN_UNI.has(baseDe(ej.id));
+export const miembroDe = (ej) => (ej.grupo === 'pierna' ? 'pierna' : 'brazo');
+const encontrar = (estado, id) => PORID.get(id) || estado.propios.find((e) => e.id === id);
+export const existeEjercicio = (estado, id) => { const b = encontrar(estado, baseDe(id)); return !!b && (!esUni(id) || admiteUni(b)); };
+const enUni = (b) => { const m = miembroDe(b), un = m === 'pierna' ? 'una' : 'un', otro = m === 'pierna' ? 'la otra' : 'el otro'; return { ...b, id: b.id + UNI, uni: true, nombre: `${b.nombre} unilateral`, tec: b.tec.length ? [...b.tec, `Haz todas las repeticiones con ${un} ${m} y luego con ${otro}.`] : [] }; };
 export function buscarEjercicio(estado, id) {
-  return PORID.get(id) || estado.propios.find((e) => e.id === id)
-    || { id, nombre: 'Ejercicio borrado', grupo: 'pecho', tipo: 'maquina', desc: 90, p: ['pecho'], s: [], tec: [], evita: '' };
+  const b = encontrar(estado, baseDe(id));
+  if (!b) return { id, nombre: 'Ejercicio borrado', grupo: 'pecho', tipo: 'maquina', desc: 90, p: ['pecho'], s: [], tec: [], evita: '' };
+  return esUni(id) ? enUni(b) : b;
 }
 export const sinTildes = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export function filtrarEjercicios(estado, texto, grupo) {
   const palabras = sinTildes(texto).split(/\s+/).filter(Boolean);
-  return [...estado.propios, ...EJERCICIOS].filter((e) => {
+  // Los unilaterales salen si se buscan o si ya los ha hecho alguna vez.
+  const todos = [...estado.propios, ...EJERCICIOS], pide = /unil|un brazo|una mano|una pierna/.test(sinTildes(texto));
+  const hechos = new Set(estado.sesiones.flatMap((s) => s.ejercicios.map((x) => x.ej)).filter(esUni));
+  return todos.flatMap((e) => (admiteUni(e) && (pide || hechos.has(e.id + UNI)) ? [e, enUni(e)] : [e])).filter((e) => {
     if (grupo?.length && !(Array.isArray(grupo) ? grupo.includes(e.grupo) : grupo === e.grupo)) return false;
-    const donde = sinTildes(`${e.nombre} ${GRUPOS[e.grupo].nombre} ${TIPOS[e.tipo].nombre}`);
+    const donde = sinTildes(`${e.nombre} ${GRUPOS[e.grupo].nombre} ${TIPOS[e.tipo].nombre} ${e.uni ? (e.grupo === 'pierna' ? 'a una pierna' : 'a un brazo a una mano') : ''}`);
     return palabras.every((p) => donde.includes(p));
   });
 }
@@ -85,8 +101,8 @@ export function tacharDeCola(estado, rutinaId) {
 /* ---------- Series. t: N normal, C calentamiento, D descendente, F al fallo ---------- */
 export const TIPOS_SERIE = { N: 'Normal', C: 'Calentamiento', D: 'Descendente', F: 'Al fallo' };
 export const efectivas = (series) => series.filter((s) => s.t !== 'C');
-// Las mancuernas se apuntan por unidad, así que mueven el doble.
-export const volumen = (tipo, series) => series.reduce((t, s) => t + s.kg * s.reps * (tipo === 'mancuerna' ? 2 : 1), 0);
+// Las mancuernas se apuntan por unidad y los unilaterales por lado, así que mueven el doble.
+export const volumen = (tipo, series, uni = false) => series.reduce((t, s) => t + s.kg * s.reps * (tipo === 'mancuerna' || uni ? 2 : 1), 0);
 // Fórmula de Epley: lo que se podría levantar a una sola repetición.
 export const fuerza = (s) => (s.reps <= 1 ? s.kg : s.kg * (1 + s.reps / 30));
 
@@ -199,7 +215,7 @@ export function cerrarActiva(estado, ahora) {
   return { ...estado, activa: null, sesiones: [...estado.sesiones, sesion], cola: tacharDeCola(estado, a.rutinaId) };
 }
 
-export const volumenSesion = (estado, s) => Math.round(s.ejercicios.reduce((t, e) => t + volumen(buscarEjercicio(estado, e.ej).tipo, e.series), 0));
+export const volumenSesion = (estado, s) => Math.round(s.ejercicios.reduce((t, e) => t + volumen(buscarEjercicio(estado, e.ej).tipo, e.series, esUni(e.ej)), 0));
 export function recordsDe(estado, sesion) {
   const l = [];
   for (const id of new Set(sesion.ejercicios.map((e) => e.ej))) {
@@ -310,7 +326,7 @@ export function linea(estado, ejId, medida) {
   const max = (l, f) => Math.max(...l.map(f));
   const f = {
     peso: (s) => max(s, (x) => x.kg), fuerza: (s) => max(s, fuerza),
-    volumen: (s) => volumen(tipo, s), reps: (s) => s.reduce((t, x) => t + x.reps, 0),
+    volumen: (s) => volumen(tipo, s, esUni(ejId)), reps: (s) => s.reduce((t, x) => t + x.reps, 0),
   }[medida];
   return { unidad: medida === 'reps' ? 'rep.' : 'kg', puntos: h.map((x) => ({ t: x.sesion.inicio, v: Math.round(f(x.series) * 10) / 10, mejor: textoSerie(tipo, mejorSerie(tipo, x.series)) })) };
 }
@@ -351,7 +367,7 @@ const limpiarSerie = (s) => (s && Number.isFinite(s.kg) && s.kg >= 0 && Number.i
 function base(e, series) {
   if (!e || !texto(e.ej)) return null;
   const min = entero(e.min, 1, 100, 8);
-  return { ej: texto(e.ej), ...series, min, max: Math.max(min, entero(e.max, 1, 100, 12)), desc: entero(e.desc, 0, 600, PORID.get(e.ej)?.desc ?? 90) };
+  return { ej: texto(e.ej), ...series, min, max: Math.max(min, entero(e.max, 1, 100, 12)), desc: entero(e.desc, 0, 600, PORID.get(baseDe(texto(e.ej)))?.desc ?? 90) };
 }
 function limpiarSesion(s) {
   if (!s || !texto(s.id) || !fecha(s.inicio)) return null;

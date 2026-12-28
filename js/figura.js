@@ -194,10 +194,11 @@ function equipoFrente(e, d, i, cy, S) {
   const iz = [200 - i[0], i[1]];
   if (e.mueble) detras += MUEBLE[e.mueble]();
   if (e.con === 'barra') { delante += barraLarga(100, d[1], 84) + [24, 32, 168, 176].map((x, k) => `<rect class="dis" x="${x - 3}" y="${f1(d[1] - (k % 3 ? 17 : 12))}" width="6" height="${k % 3 ? 34 : 24}" rx="2"/>`).join(''); }
-  if (e.con === 'mancuerna') delante += manc(d, e.gira ?? 0) + manc(iz, -(e.gira ?? 0));
-  if (e.con === 'jalon') { detras += polea([100, 10]) + cable([100, 14], [100, d[1]]); delante += barraLarga(100, d[1], 54); }
+  if (e.con === 'mancuerna') delante += manc(d, e.gira ?? 0) + (e.uni ? '' : manc(iz, -(e.gira ?? 0)));
+  if (e.con === 'jalon' && e.uni) { detras += polea([d[0], 10]) + cable([d[0], 14], d); delante += barraLarga(d[0], d[1], 9); }
+  else if (e.con === 'jalon') { detras += polea([100, 10]) + cable([100, 14], [100, d[1]]); delante += barraLarga(100, d[1], 54); }
   if (e.con === 'fija') detras += '<rect class="maq" x="30" y="' + f1(d[1] - 2.5) + '" width="140" height="5" rx="2.500"/>';
-  if (e.con === 'cables') { detras += torre(12) + torre(188) + polea([20, 22]) + polea([180, 22]) + cable([180, 22], d) + cable([20, 22], iz); }
+  if (e.con === 'cables') { detras += torre(12) + torre(188) + polea([20, 22]) + polea([180, 22]) + cable([180, 22], d) + (e.uni ? '' : cable([20, 22], iz)); }
   if (e.con === 'cableBajo') { detras += torre(22) + polea([32, 166]); delante += cable([32, 166], d); }
   if (e.con === 'palancas') { detras += torre(100, 4, 150) + `<path class="pal" d="M100 10L${P([d[0] + 2, 16])}L${P(d)}M100 10L${P([iz[0] - 2, 16])}L${P(iz)}"/>`; delante += `<path class="agarre" d="M${P(sum(d, [0, -9]))}V${f1(d[1] + 9)}M${P(sum(iz, [0, -9]))}V${f1(iz[1] + 9)}"/>`; }
   return { detras, delante };
@@ -276,11 +277,26 @@ export const POSTURAS = {
   'elevacion-piernas': { mueble: 'barraFija', sinSuelo: 1, A: { c: [98, 112], t: 2, p: [98, 194], m: [100, 11] }, B: { c: [96, 112], t: -4, p: [172, 98], m: [100, 11] } },
   rueda: { con: 'rueda', pie: 80, A: { c: [72, 138], t: 58, p: [34, 172], m: [118, 168] }, B: { c: [92, 148], t: 82, p: [40, 172], m: [180, 168] } },
 };
+// Unilateral: se mueve solo el lado de cerca y el otro descansa.
+const LEJOS = { prensa: [96, 174], gemelo: [76, 160] };
+const unilaterales = new Map();
+function conUno(e, id, pierna) {
+  if (!unilaterales.has(id)) {
+    const quieto = (q) => {
+      if (pierna) return { ...q, p2: LEJOS[id] ?? e.A.p };
+      if (e.v) return { ...q, mi: e.con === 'palancas' ? e.A.m : e.sent ? [22, 44] : [29, 51] };
+      return { ...q, m2: Math.abs(q.t) > 45 ? e.A.m : [q.c[0] + 10, q.c[1] + 3] };
+    };
+    unilaterales.set(id, { ...e, uni: true, A: quieto(e.A), B: quieto(e.B) });
+  }
+  return unilaterales.get(id);
+}
 // Ejercicios propios: se dibuja uno parecido según el músculo.
 const PARECIDO = { pecho: 'press-banca-mancuernas', dorsal: 'remo-maquina', 'delt-lateral': 'press-hombro-mancuernas', biceps: 'curl-mancuernas', triceps: 'triceps-polea', cuadriceps: 'sentadilla', abdomen: 'crunch-maquina' };
 
 export function figura(ej, k, contenido = false) {
-  const e = POSTURAS[ej.id] || POSTURAS[PARECIDO[ej.p[0]]] || POSTURAS['curl-mancuernas'];
+  const id = ej.uni ? ej.id.slice(0, -2) : ej.id, cual = [id, PARECIDO[ej.p[0]], 'curl-mancuernas'].find((x) => POSTURAS[x]);
+  const e = ej.uni ? conUno(POSTURAS[cual], cual, ej.grupo === 'pierna') : POSTURAS[cual];
   const p = mez(e.A, { ...e.A, ...e.B }, k ?? e.k ?? 1);
   const dentro = (e.v ? frente : perfil)(e, p, { p: ej.p, s: ej.s });
   return contenido ? dentro : `<svg class="fig" viewBox="0 0 200 200" aria-hidden="true">${dentro}</svg>`;

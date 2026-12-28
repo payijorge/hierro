@@ -1,5 +1,5 @@
 // Pantallas. Cada función recibe el estado y devuelve HTML; no cambia nada.
-import { TIPOS, GRUPOS, MUSCULOS, PROGRAMAS, RANGOS, EJERCICIOS } from './datos.js';
+import { TIPOS, GRUPOS, MUSCULOS, PROGRAMAS, RANGOS } from './datos.js';
 import * as L from './logica.js';
 import { cuerpo, ladoDe } from './cuerpo.js';
 import { figura } from './figura.js';
@@ -155,6 +155,7 @@ export function filaSerie(e, x, i, j, ui, ultimas, todas) {
     <button class="visto" data-a="visto" data-i="${i}" data-j="${j}" aria-pressed="${String(s.hecha)}" aria-label="Serie ${j + 1} hecha">${IC.hecho}</button></li>`;
 }
 
+const botonUni = (ej, accion, i) => L.admiteUni(ej) && html`<button class="lado" data-a="${accion}" data-i="${i}" aria-pressed="${String(!!ej.uni)}">${ej.uni && IC.hecho}Unilateral</button>`;
 function bloque(e, x, i, ui) {
   const ej = L.buscarEjercicio(e, x.ej), ultimas = ultimasDe(e, x.ej);
   const p = L.propuesta(ej.tipo, { ...x, series: x.objetivo }, ultimas);
@@ -162,11 +163,11 @@ function bloque(e, x, i, ui) {
   const listo = x.series.length > 0 && x.series.every((s) => s.hecha);
   return html`<section class="bloque ${listo ? 'listo' : ''}" id="ej-${i}">
     <div class="bloque-cab"><a href="#/ejercicio/${encodeURIComponent(x.ej)}" aria-label="Cómo se hace ${ej.nombre}">${mini(ej)}</a>
-      <div class="crece"><h2>${ej.nombre}</h2><small>Objetivo: ${x.min} a ${x.max} repeticiones</small></div>
+      <div class="crece"><h2>${ej.nombre}</h2><small>Objetivo: ${x.min} a ${x.max} repeticiones${ej.uni && ` con cada ${L.miembroDe(ej)}`}</small></div>
       <button class="redondo" data-a="menu-ejercicio" data-i="${i}" aria-label="Opciones de ${ej.nombre}">${IC.puntos}</button></div>
     ${!e.activa.editaDe && html`<p class="pista ${p.modo}">${p.modo === 'subir' && IC.arriba}${PISTA[p.modo](x, p)}</p>`}
     ${e.notas[x.ej] && html`<button class="apunte" data-a="nota" data-i="${i}">${IC.nota}${e.notas[x.ej]}</button>`}
-    <button class="descanso" data-a="descanso" data-i="${i}">${IC.reloj}${x.desc ? `Descanso ${L.crono(x.desc * 1000)}` : 'Sin descanso'}</button>
+    <button class="descanso" data-a="descanso" data-i="${i}">${IC.reloj}${x.desc ? `Descanso ${L.crono(x.desc * 1000)}` : 'Sin descanso'}</button>${botonUni(ej, 'unilateral', i)}
     <div class="fila-serie rotulos" aria-hidden="true"><span>Serie</span><span>Anterior</span><span>${ej.tipo === 'corporal' ? '+ kg' : 'kg'}</span><span>Rep.</span><span></span></div>
     <ol>${x.series.map((s, j) => filaSerie(e, x, i, j, ui, ultimas, todas))}</ol>
     <button class="anadir" data-a="otra-serie" data-i="${i}">${IC.mas}Añadir serie</button></section>`;
@@ -193,7 +194,7 @@ export function teclado(e, ui) {
   const { i, j, campo } = ui.tecla, x = e.activa.ejercicios[i], ej = L.buscarEjercicio(e, x.ej);
   const t = (v, c, r) => html`<button data-a="tecla" data-v="${v}" class="${c || ''}" ${r && html`aria-label="${r}"`}>${c === 'fn' || c === 'ok' ? '' : v}</button>`;
   const fn = (v, i2, r, c = 'fn') => html`<button data-a="tecla" data-v="${v}" class="${c}" aria-label="${r}">${i2}</button>`;
-  return html`<div class="tec-cab"><span><b>${ej.nombre}</b><small>${campo === 'kg' ? TIPOS[ej.tipo].ayuda : 'repeticiones'}, serie ${j + 1}</small></span><button class="redondo" data-a="cerrar-teclado" aria-label="Cerrar teclado">${IC.abajo}</button></div>
+  return html`<div class="tec-cab"><span><b>${ej.nombre}</b><small>${campo === 'kg' ? TIPOS[ej.tipo].ayuda : ej.uni ? `repeticiones con cada ${L.miembroDe(ej)}` : 'repeticiones'}, serie ${j + 1}</small></span><button class="redondo" data-a="cerrar-teclado" aria-label="Cerrar teclado">${IC.abajo}</button></div>
     <div class="teclas">${t(1)}${t(2)}${t(3)}${fn('menos', IC.menos, 'Bajar')}${t(4)}${t(5)}${t(6)}${fn('mas', IC.mas, 'Subir')}${t(7)}${t(8)}${t(9)}${campo === 'kg' && ej.tipo === 'barra' ? fn('discos', html`${IC.pesa}<small>Discos</small>`, 'Calcular discos') : html`<span></span>`}${campo === 'kg' ? t(',') : html`<span></span>`}${t(0)}${fn('borrar', IC.borrar, 'Borrar')}${campo === 'kg' ? fn('ok', 'Rep.', 'Pasar a repeticiones', 'ok') : fn('ok', IC.hecho, 'Serie hecha', 'ok')}</div>`;
 }
 export const descanso = (d, ahora) => html`<i class="barra"><i style="width:${Math.max(0, Math.min(100, ((d.fin - ahora) / d.total) * 100))}%"></i></i><button data-a="mas-descanso" data-s="-15" aria-label="Quitar 15 segundos">−15</button><div role="timer"><small>Descanso</small><b>${L.crono(d.fin - ahora)}</b></div><button data-a="mas-descanso" data-s="15" aria-label="Añadir 15 segundos">+15</button><button class="saltar" data-a="saltar">Saltar</button>`;
@@ -257,7 +258,7 @@ export function rutina(e, ui, id) {
   const campo = (i, c, v, t) => html`<label>${t}<input type="text" inputmode="numeric" autocomplete="off" data-c="objetivo" data-i="${i}" data-campo="${c}" value="${v}"></label>`;
   return html`${cab('Editar rutina', html`<button class="boton mini-b principal" data-a="editar-rutina">Listo</button>`)}
     <label class="campo">Nombre<input id="r-nombre" type="text" maxlength="40" autocomplete="off" data-c="r-nombre" value="${r.nombre}"></label>
-    ${r.ejercicios.map((x, i) => { const ej = L.buscarEjercicio(e, x.ej); return html`<section class="tarjeta edita-ej"><div class="linea">${mini(ej)}<h2 class="crece">${ej.nombre}</h2></div><div class="objetivo">${campo(i, 'series', x.series, 'Series')}${campo(i, 'min', x.min, 'Rep. mín.')}${campo(i, 'max', x.max, 'Rep. máx.')}${campo(i, 'desc', x.desc, 'Desc. (s)')}</div>${mover('rej', i, r.ejercicios.length, ej.nombre)}</section>`; })}
+    ${r.ejercicios.map((x, i) => { const ej = L.buscarEjercicio(e, x.ej); return html`<section class="tarjeta edita-ej"><div class="linea">${mini(ej)}<h2 class="crece">${ej.nombre}</h2></div><div class="objetivo">${campo(i, 'series', x.series, 'Series')}${campo(i, 'min', x.min, 'Rep. mín.')}${campo(i, 'max', x.max, 'Rep. máx.')}${campo(i, 'desc', x.desc, 'Desc. (s)')}</div>${botonUni(ej, 'rej-uni', i)}${mover('rej', i, r.ejercicios.length, ej.nombre)}</section>`; })}
     <button class="boton" data-a="rej-anadir">${IC.mas}Añadir ejercicio</button><button class="texto peligro" data-a="borrar-rutina">Borrar rutina</button>`;
 }
 
@@ -274,7 +275,7 @@ export const biblioteca = (e, ui) => {
 };
 export function ejercicio(e, ui, id) {
   const ej = L.buscarEjercicio(e, id);
-  if (![...EJERCICIOS, ...e.propios].some((x) => x.id === id)) return null;
+  if (!L.existeEjercicio(e, id)) return null;
   const h = L.historial(e, id), propio = e.propios.some((x) => x.id === id);
   const pest = ui.pest;
   const calor = { ...Object.fromEntries(ej.s.map((m) => [m, 0.35])), ...Object.fromEntries(ej.p.map((m) => [m, 0.8])) };
@@ -283,7 +284,8 @@ export function ejercicio(e, ui, id) {
     <div class="tramos" role="group" aria-label="Apartado">${[['tecnica', 'Técnica'], ['progreso', 'Progreso'], ['historial', 'Historial']].map(([v, t]) => html`<button data-a="pest" data-v="${v}" aria-pressed="${String(pest === v)}">${t}</button>`)}</div>
     ${pest === 'tecnica' ? html`
       ${ej.tec.length > 0 && html`<ol class="pasos">${ej.tec.map((t) => html`<li>${t}</li>`)}</ol><p class="evita"><b>Evita:</b> ${ej.evita}</p>`}
-      <section class="tarjeta trabaja">${crudo(cuerpo(calor, { etiqueta: 'Músculos que trabaja' }))}<div><h2>Trabaja</h2><p><b>${ej.p.map((m) => MUSCULOS[m].nombre).join(', ')}</b></p>${ej.s.length > 0 && html`<p class="nota">Ayudan: ${ej.s.map((m) => MUSCULOS[m].nombre.toLowerCase()).join(', ')}.</p>`}<p class="nota">Se apunta en ${TIPOS[ej.tipo].ayuda}.</p></div></section>`
+      <section class="tarjeta trabaja">${crudo(cuerpo(calor, { etiqueta: 'Músculos que trabaja' }))}<div><h2>Trabaja</h2><p><b>${ej.p.map((m) => MUSCULOS[m].nombre).join(', ')}</b></p>${ej.s.length > 0 && html`<p class="nota">Ayudan: ${ej.s.map((m) => MUSCULOS[m].nombre.toLowerCase()).join(', ')}.</p>`}<p class="nota">Se apunta en ${TIPOS[ej.tipo].ayuda}${ej.uni && `, con las repeticiones de un solo lado`}.</p></div></section>
+      ${L.admiteUni(ej) && html`<a class="boton" href="#/ejercicio/${encodeURIComponent(L.cambiarLado(id))}">${ej.uni ? 'Ver el normal' : `Ver unilateral, a ${L.miembroDe(ej) === 'pierna' ? 'una pierna' : 'un brazo'}`}</a>`}`
       : !h.length ? html`<p class="vacio">Aparecerá aquí cuando lo hagas en un entreno.</p>`
         : pest === 'progreso' ? progresoEj(e, ui, ej, h)
           : html`<ul class="hist">${[...h].reverse().map((x) => html`<li class="tarjeta"><a href="#/sesion/${x.sesion.id}"><b>${x.sesion.nombre}</b><small>${fechaLarga(x.sesion.inicio)}</small></a><ol>${x.series.map((s) => html`<li><span class="num t${s.t}">${s.t === 'N' ? '' : s.t}</span>${L.textoSerie(ej.tipo, s)}</li>`)}</ol></li>`)}</ul>`}`;

@@ -396,6 +396,14 @@ const acciones = {
     if (r) r.desc = +v;
     cambio();
   },
+  unilateral: (d) => {
+    const x = e.activa.ejercicios[+d.i];
+    x.ej = L.cambiarLado(x.ej);
+    ui.tecla = null;
+    cambio();
+    if (L.esUni(x.ej)) avisar(`Apunta las repeticiones de ${L.miembroDe(L.buscarEjercicio(e, x.ej)) === 'pierna' ? 'una sola pierna' : 'un solo brazo'}`, 4000);
+  },
+  'rej-uni': (d) => { const x = rutinaAbierta().ejercicios[+d.i]; x.ej = L.cambiarLado(x.ej); cambio(); },
   'mas-descanso': (d) => { const t = e.activa.descanso; if (!t) return; t.fin += +d.s * 1000; t.total = Math.max(t.total, t.fin - Date.now()); guardar(); latir(); },
   saltar: () => { e.activa.descanso = null; guardar(); latir(); },
   'otra-serie': (d) => { const x = e.activa.ejercicios[+d.i]; if (x.series.length < 30) x.series.push({ t: 'N', kg: null, reps: null, hecha: false }); guardar(); pintarBloque(+d.i); },
@@ -477,7 +485,7 @@ const acciones = {
   'borrar-propio': async (d) => {
     if (!await confirmar('¿Borrar este ejercicio?', 'Se quita de tus rutinas. En los entrenos ya hechos saldrá sin nombre.', 'Borrar', 'Dejarlo')) return;
     e.propios = e.propios.filter((x) => x.id !== d.id);
-    for (const r of e.rutinas) r.ejercicios = r.ejercicios.filter((x) => x.ej !== d.id);
+    for (const r of e.rutinas) r.ejercicios = r.ejercicios.filter((x) => L.baseDe(x.ej) !== d.id);
     guardar();
     cambiarPor('ejercicios');
   },
