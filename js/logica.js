@@ -60,7 +60,7 @@ export const esUni = (id) => id.endsWith(UNI);
 export const cambiarLado = (id) => (esUni(id) ? baseDe(id) : id + UNI);
 // Fuera los que ya se hacen con un lado o no tiene sentido hacerlos así.
 const SIN_UNI = new Set(['remo-mancuerna', 'zancadas', 'bulgara', 'elevaciones-laterales-polea', 'hack', 'encogimientos', 'pullover-maquina']);
-export const admiteUni = (ej) => ['maquina', 'polea', 'mancuerna'].includes(ej.tipo) && ej.grupo !== 'abdomen' && !SIN_UNI.has(baseDe(ej.id));
+export const admiteUni = (ej) => ['maquina', 'polea', 'mancuerna', 'palancas'].includes(ej.tipo) && ej.grupo !== 'abdomen' && !ej.solo && !SIN_UNI.has(baseDe(ej.id));
 export const miembroDe = (ej) => (ej.grupo === 'pierna' ? 'pierna' : 'brazo');
 const encontrar = (estado, id) => PORID.get(id) || estado.propios.find((e) => e.id === id);
 export const existeEjercicio = (estado, id) => { const b = encontrar(estado, baseDe(id)); return !!b && (!esUni(id) || admiteUni(b)); };
@@ -72,13 +72,14 @@ export function buscarEjercicio(estado, id) {
 }
 export const sinTildes = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export function filtrarEjercicios(estado, texto, grupo) {
-  const palabras = sinTildes(texto).split(/\s+/).filter(Boolean);
+  // Sin las de relleno: "curl con barra" y "curl barra" buscan lo mismo.
+  const todas = sinTildes(texto).split(/\s+/).filter(Boolean), sueltas = todas.filter((p) => !/^(con|en|de|del|al|a|el|la|los|las|para|por)$/.test(p)), palabras = sueltas.length ? sueltas : todas;
   // Los unilaterales salen si se buscan o si ya los ha hecho alguna vez.
   const todos = [...estado.propios, ...EJERCICIOS], pide = /unil|un brazo|una mano|una pierna/.test(sinTildes(texto));
   const hechos = new Set(estado.sesiones.flatMap((s) => s.ejercicios.map((x) => x.ej)).filter(esUni));
   return todos.flatMap((e) => (admiteUni(e) && (pide || hechos.has(e.id + UNI)) ? [e, enUni(e)] : [e])).filter((e) => {
     if (grupo?.length && !(Array.isArray(grupo) ? grupo.includes(e.grupo) : grupo === e.grupo)) return false;
-    const donde = sinTildes(`${e.nombre} ${GRUPOS[e.grupo].nombre} ${TIPOS[e.tipo].nombre} ${e.uni ? (e.grupo === 'pierna' ? 'a una pierna' : 'a un brazo a una mano') : ''}`);
+    const donde = sinTildes(`${e.nombre} ${GRUPOS[e.grupo].nombre} ${TIPOS[e.tipo].nombre} ${e.otros ?? ''} ${e.uni ? (e.grupo === 'pierna' ? 'a una pierna' : 'a un brazo a una mano') : ''}`);
     return palabras.every((p) => donde.includes(p));
   });
 }

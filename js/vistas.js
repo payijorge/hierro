@@ -35,6 +35,8 @@ export const fechaLarga = (ms) => mayus(fmt({ weekday: 'long', day: 'numeric', m
 const fechaCorta = (ms) => fmt({ day: 'numeric', month: 'short' }).format(ms).replace('.', '');
 const nombreMes = (ms) => mayus(fmt({ month: 'long', year: 'numeric' }).format(ms).replace(' de ', ' '));
 const plural = (n, uno, varios) => `${L.num(n)} ${n === 1 ? uno : varios}`;
+// En las listas largas cada dibujo se hace al llegar a él (app.js, dibujar): son más de 300.
+const luego = (ej) => `<svg class="fig" viewBox="0 0 200 200" aria-hidden="true" data-dib="${encodeURIComponent(ej.id)}"></svg>`;
 const mini = (ej, k) => html`<span class="mini">${crudo(figura(ej, k))}</span>`;
 const rueda = () => html`<a class="redondo rueda" href="#/ajustes" aria-label="Ajustes">${IC.ajustes}</a>`;
 // Las pantallas del menú de abajo no llevan flecha de volver y sí la rueda de ajustes.
@@ -314,7 +316,7 @@ export function ejercicios(e, ui) {
 }
 export const biblioteca = (e, ui) => {
   const l = L.filtrarEjercicios(e, ui.busca, ui.grupo);
-  return l.length ? html`${l.map((x) => html`<a href="#/ejercicio/${encodeURIComponent(x.id)}">${crudo(figura(x))}<b>${x.nombre}</b><small>${TIPOS[x.tipo].nombre}</small></a>`)}` : html`<p class="vacio">No hay ninguno con ese nombre.</p>`;
+  return l.length ? html`${l.map((x) => html`<a href="#/ejercicio/${encodeURIComponent(x.id)}">${crudo(luego(x))}<b>${x.nombre}</b><small>${TIPOS[x.tipo].nombre}</small></a>`)}` : html`<p class="vacio">No hay ninguno con ese nombre.</p>`;
 };
 function seriesHechas(tipo, series) {
   let n = 0;
@@ -507,7 +509,7 @@ export function queEntrenas(e, ahora, elegidos, cambiando) {
 export const textoQue = (g, cambiando) => (cambiando ? 'Guardar' : g.length ? `Empezar ${L.nombreDe(g).toLowerCase()}` : 'Empezar sin elegir');
 export function resultados(e, texto, grupo) {
   const t = texto.trim(), l = L.porCostumbre(e, L.filtrarEjercicios(e, texto, grupo));
-  return html`${l.map((x) => html`<button data-a="escoger" data-id="${x.id}">${mini(x)}<span class="crece">${x.nombre}<small>${GRUPOS[x.grupo].nombre}, ${TIPOS[x.tipo].nombre.toLowerCase()}</small></span>${IC.mas}</button>`)}${!l.length && html`<p class="nota">No está en la lista.</p>`}<button class="boton" data-a="crear-ejercicio">${t ? `Crear «${t}»` : 'Crear ejercicio propio'}</button>`;
+  return html`${l.map((x) => html`<button data-a="escoger" data-id="${x.id}"><span class="mini">${crudo(luego(x))}</span><span class="crece">${x.nombre}<small>${GRUPOS[x.grupo].nombre}, ${TIPOS[x.tipo].nombre.toLowerCase()}</small></span>${IC.mas}</button>`)}${!l.length && html`<p class="nota">No está en la lista.</p>`}<button class="boton" data-a="crear-ejercicio">${t ? `Crear «${t}»` : 'Crear ejercicio propio'}</button>`;
 }
 export const crear = (nombre, grupo) => html`<div><h2>Ejercicio propio</h2><label class="campo">Nombre<input id="c-nombre" type="text" maxlength="50" autocomplete="off" value="${nombre}"></label>
   <label class="campo">Músculo<select id="c-grupo">${Object.entries(GRUPOS).map(([g, x]) => html`<option value="${g}" ${si(g === grupo, 'selected')}>${x.nombre}</option>`)}</select></label>

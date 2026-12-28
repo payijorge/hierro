@@ -1,6 +1,8 @@
 // Muñeco articulado que hace cada ejercicio. Dibujo propio, sin imágenes.
 // Cada ejercicio define dos posturas (A y B); codos y rodillas se calculan solos.
 
+import { mas } from './posturas.js';
+
 const MUSLO = 43, PIERNA = 42, BRAZO = 27, ANTE = 26, TORSO = 48;
 const sum = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k];
 const res = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -77,6 +79,7 @@ function perfil(e, p, on) {
   const piel = tr(torso, 'ce')
     + musc('pecho', `M${P(T(0.92, 6))}C${P(T(0.88, 14))} ${P(T(0.66, 15))} ${P(T(0.53, 10.5))}C${P(T(0.6, 5))} ${P(T(0.75, 1))} ${P(T(0.92, 6))}Z`)
     + musc('abdomen', `M${P(T(0.5, 10))}C${P(T(0.38, 8.5))} ${P(T(0.2, 9.5))} ${P(T(0.02, 8.3))}L${P(T(0.06, 2.5))}C${P(T(0.2, 3.5))} ${P(T(0.36, 3))} ${P(T(0.5, 4.5))}Z`)
+    + musc('oblicuos', `M${P(T(0.52, 5))}C${P(T(0.38, 4.5))} ${P(T(0.2, 4))} ${P(T(0.05, 3))}L${P(T(0.08, -4))}C${P(T(0.22, -2.5))} ${P(T(0.38, -2))} ${P(T(0.52, 5))}Z`)
     + musc('dorsal', `M${P(T(0.9, -9))}C${P(T(0.75, -12.5))} ${P(T(0.55, -9.5))} ${P(T(0.34, -7))}C${P(T(0.45, 1))} ${P(T(0.7, 4))} ${P(T(0.84, 1))}Z`)
     + musc('trapecio', `M${P(T(1.2, -2))}C${P(T(1.08, -6))} ${P(T(0.95, -11))} ${P(T(0.72, -12))}C${P(T(0.85, -5))} ${P(T(0.98, -2))} ${P(T(1.2, -2))}Z`)
     + musc('lumbar', `M${P(T(0.44, -8))}C${P(T(0.3, -7))} ${P(T(0.18, -8))} ${P(T(0.08, -10.5))}L${P(T(0.12, -3))}C${P(T(0.25, -1.5))} ${P(T(0.36, -2))} ${P(T(0.44, -8))}Z`)
@@ -115,9 +118,15 @@ function frente(e, p, on) {
       + (cl('antebrazo') ? tr(miembro(sum(k.medio, res(k.fin, k.medio), 0.1), sum(k.medio, res(k.fin, k.medio), 0.6), 4.4, 3, 1), cl('antebrazo')) : '')
       + `<circle class="${cl(delt) || cl('delt-lateral') || 'ce'}" cx="${f1(S[0] + 0.5)}" cy="${f1(S[1] + 1)}" r="8.6"/>`;
   };
-  const h = [109, cy], rod = e.sent ? [122, cy + 12] : [112, cy + 42], pie = e.sent ? [122, 174] : e.cuelga ? [106, cy + 82] : [114, 174];
-  const zap = `M${P(sum(pie, [-5, -3]))}L${P(sum(pie, [5, -3]))}C${P(sum(pie, [8, 2]))} ${P(sum(pie, [9, 6]))} ${P(sum(pie, [6, 8]))}L${P(sum(pie, [-5, 8]))}Z`;
-  const pierna = tr(miembro(rod, pie, 7.4, 4.2, 1.16), 'ce') + tr(miembro(h, rod, 10.5, 7.6, 1.08), 'ce') + tr(miembro(h, sum(h, res(rod, h), 0.62), 11.4, 9.8, 1.04), 'pant') + tr(zap, 'zap');
+  const h = [109, cy];
+  const lado = (rod = e.sent ? [122, cy + 12] : [112, cy + 42], pie = e.sent ? [122, 174] : e.cuelga ? [106, cy + 82] : [114, 174]) => {
+    const zap = `M${P(sum(pie, [-5, -3]))}L${P(sum(pie, [5, -3]))}C${P(sum(pie, [8, 2]))} ${P(sum(pie, [9, 6]))} ${P(sum(pie, [6, 8]))}L${P(sum(pie, [-5, 8]))}Z`;
+    // En las sentadillas y máquinas de frente se enciende el muslo, que si no no se vería nada.
+    const mu = p.rod && ['cuadriceps', 'aductor', 'gluteo'].map(cl).sort().find(Boolean);
+    return tr(miembro(rod, pie, 7.4, 4.2, 1.16), 'ce') + tr(miembro(h, rod, 10.5, 7.6, 1.08), 'ce') + tr(miembro(h, sum(h, res(rod, h), 0.62), 11.4, 9.8, 1.04), 'pant')
+      + (mu ? tr(miembro(sum(h, res(rod, h), 0.3), sum(h, res(rod, h), 0.92), 7.5, 5.5, 1.08), mu) : '') + tr(zap, 'zap');
+  };
+  const pierna = lado(p.rod, p.pies), piernaI = p.rodI ? lado(p.rodI, p.piesI) : pierna;
   const y = (k) => S[1] + (cy - S[1]) * k;
   const tors = `M100 ${f1(y(-0.16))}L107 ${f1(y(-0.16))}C113 ${f1(y(-0.1))} 122 ${f1(y(-0.12))} 124 ${f1(y(0.04))}C126 ${f1(y(0.3))} 118 ${f1(y(0.55))} 114.500 ${f1(y(0.74))}C115 ${f1(y(0.9))} 119 ${f1(y(1))} 119 ${f1(y(1.12))}L100 ${f1(y(1.18))}Z`;
   const pt = (m, d) => (cl(m) ? tr(d, cl(m)) : `<path class="lin" d="${d}"/>`);
@@ -127,15 +136,17 @@ function frente(e, p, on) {
       + pt('lumbar', `M100.700 ${f1(y(0.66))}C104 ${f1(y(0.76))} 108 ${f1(y(0.82))} 112 ${f1(y(0.84))}L112 ${f1(y(0.98))}L100.700 ${f1(y(1.02))}Z`)
     : pt('pecho', `M101 ${f1(y(0.12))}C106 ${f1(y(0.03))} 114 ${f1(y(0.02))} 121 ${f1(y(0.1))}C122 ${f1(y(0.28))} 118 ${f1(y(0.4))} 112 ${f1(y(0.43))}C107 ${f1(y(0.44))} 103 ${f1(y(0.42))} 101 ${f1(y(0.38))}Z`)
       + pt('abdomen', `M101 ${f1(y(0.48))}L108.500 ${f1(y(0.48))}L108.500 ${f1(y(0.62))}L101 ${f1(y(0.62))}Z M101 ${f1(y(0.65))}L108.500 ${f1(y(0.65))}L108.500 ${f1(y(0.79))}L101 ${f1(y(0.79))}Z M101 ${f1(y(0.82))}L108.500 ${f1(y(0.82))}L107 ${f1(y(1))}L101 ${f1(y(1.04))}Z`)
+      + (cl('oblicuos') ? tr(`M110 ${f1(y(0.46))}C114 ${f1(y(0.45))} 116.500 ${f1(y(0.5))} 114.500 ${f1(y(0.74))}C114.800 ${f1(y(0.86))} 117 ${f1(y(0.94))} 118 ${f1(y(0.98))}L109 ${f1(y(0.98))}C111 ${f1(y(0.8))} 110 ${f1(y(0.6))} 110 ${f1(y(0.46))}Z`, cl('oblicuos')) : '')
       + (cl('trapecio') ? tr(`M107 ${f1(y(-0.18))}C111 ${f1(y(-0.1))} 116 ${f1(y(-0.08))} 121 ${f1(y(-0.06))}L108 ${f1(y(0.03))}Z`, cl('trapecio')) : '');
   const esp = (s) => `<g transform="translate(200 0) scale(-1 1)">${s}</g>`;
   const cb = cy - 46 - 22;
   const cabeza = `<rect class="ce" x="94.500" y="${f1(cb + 4)}" width="11" height="16" rx="4"/><ellipse class="ce" cx="100" cy="${f1(cb)}" rx="9" ry="11.500"/>`;
-  const at = equipoFrente(e, B.fin, I.fin, cy, S);
+  const at = equipoFrente(e, B.fin, I.fin, cy, S, p);
   const cu = tr(tors, 'ce') + `<path class="pant" d="M100 ${f1(y(0.98))}L118.500 ${f1(y(0.98))}L120.500 ${f1(y(1.2))}L100 ${f1(y(1.24))}Z"/>` + zonas;
   const br = brazo(B), bi = p.mi ? brazo(I) : br;
   const brazosDetras = e.brazosDetras;
-  return at.detras + (brazosDetras ? br + esp(bi) : '') + pierna + esp(pierna) + cabeza + cu + esp(cu) + (brazosDetras ? '' : br + esp(bi)) + at.delante;
+  const tronco = cabeza + cu + esp(cu) + (brazosDetras ? '' : br + esp(bi)) + at.delante;
+  return at.detras + (brazosDetras ? br + esp(bi) : '') + pierna + esp(piernaI) + (p.gi ? `<g transform="rotate(${f1(p.gi)} 100 ${f1(cy)})">${tronco}</g>` : tronco) + at.fijo;
 }
 
 /* ---------- Material ---------- */
@@ -148,7 +159,24 @@ const torre = (x, y0 = 6, y1 = 184) => `<rect class="maq" x="${x - 5}" y="${y0}"
 const cojin = (a, b, g = 8) => `<path class="coj" stroke-width="${g}" d="M${P(a)}L${P(b)}"/>`;
 const pata = (...pts) => `<path class="pat" d="M${pts.map(P).join('L')}"/>`;
 
+const rusa = ([x, y]) => `<path class="agarre" d="M${P([x - 5, y + 7])}C${P([x - 7, y - 5])} ${P([x + 7, y - 5])} ${P([x + 5, y + 7])}" fill="none"/><circle class="dis" cx="${f1(x)}" cy="${f1(y + 14)}" r="9.500"/>`;
+const caja = (x, y, w) => `<rect class="maq" x="${x}" y="${y}" width="${w}" height="${185 - y}" rx="3"/>`;
+
 const MUEBLE = {
+  declinado: () => pata([120, 126], [120, 184]) + pata([62, 146], [62, 184]) + cojin([126, 122], [50, 150]) + `<circle class="cojr" cx="152" cy="154" r="5"/>` + pata([124, 128], [150, 160]),
+  pronoI: () => pata([88, 128], [70, 184]) + pata([112, 108], [136, 184]) + cojin([78, 137], [122, 97]),
+  pronoA: () => pata([40, 114], [40, 184]) + pata([100, 114], [100, 184]) + cojin([22, 113], [146, 113]),
+  pronoB: () => pata([112, 114], [112, 184]) + pata([146, 114], [146, 184]) + cojin([94, 113], [158, 113]),
+  sillaP: () => pata([54, 156], [54, 184]) + pata([54, 178], [160, 178]) + cojin([42, 154], [76, 154]) + cojin([42, 144], [22, 98]),
+  sillaL: () => pata([80, 150], [80, 184]) + cojin([56, 148], [104, 148]) + cojin([52, 138], [46, 84]),
+  soportes: () => pata([128, 146], [128, 184]) + pata([96, 146], [130, 146]),
+  capitan: () => pata([72, 40], [72, 184]) + cojin([78, 46], [78, 94]) + cojin([92, 82], [126, 82], 7),
+  pared: () => '<rect class="maq" x="112" y="0" width="7" height="185" rx="2"/>',
+  paredI: () => '<rect class="maq" x="50" y="14" width="7" height="171" rx="2"/>',
+  respaldoD: () => pata([150, 60], [128, 184]) + cojin([146, 60], [134, 124], 7),
+  gemeloS: () => pata([76, 150], [76, 184]) + cojin([60, 148], [94, 148]) + '<rect class="maq" x="112" y="176" width="28" height="9" rx="2"/>',
+  pelotaF: () => '<circle class="cojr" cx="92" cy="158" r="26"/>',
+  cajonB: () => caja(34, 152, 42), cajonD: () => caja(130, 136, 50), cajonI: () => caja(4, 138, 32), cajonS: () => caja(104, 152, 56), cajonF: () => caja(74, 176, 52),
   plano: () => pata([62, 134], [62, 184]) + pata([124, 134], [124, 184]) + cojin([42, 134], [136, 134]),
   inclinado: () => pata([112, 156], [104, 184]) + pata([78, 124], [70, 184]) + pata([138, 156], [138, 184]) + cojin([107, 148], [62, 109]) + cojin([112, 154], [142, 154]),
   asiento: () => pata([94, 152], [94, 184]) + cojin([78, 150], [116, 150]),
@@ -169,9 +197,40 @@ const MUEBLE = {
   barraFija: () => '<rect class="maq" x="60" y="6" width="80" height="5" rx="2.500"/>',
 };
 
+function guias(g) { return [].concat(g).map((x) => `<rect class="maq" x="${x - 2.5}" y="6" width="5" height="179" rx="2"/>`).join(''); }
 function equipo(e, x, p) {
   let detras = e.mueble ? MUEBLE[e.mueble]() : '', medio = '', delante = '';
   if (!e.sinSuelo) detras = '<path class="suelo" d="M8 185H192"/>' + detras;
+  if (e.guia) detras += guias(e.guia);
+  if (e.con === 'rusa') delante += rusa(x.m);
+  if (e.con === 'placa') delante += disco(x.m[0] + 3, x.m[1], 12);
+  if (e.con === 'taco') delante += `<rect class="maq" x="${f1(x.m[0] - 7)}" y="${f1(x.m[1] + 3)}" width="14" height="${f1(182 - x.m[1])}" rx="2"/>`;
+  if (e.con === 'tabla') { const k = sum(x.pie, [8, 10]); medio += `<path class="plat" d="M${P(sum(k, [-22, 0]))}L${P(sum(k, [16, 0]))}"/>`; }
+  if (e.con === 'anilla') { detras += `<rect class="maq" x="60" y="4" width="90" height="5" rx="2.500"/>` + cable([x.m[0], 8], sum(x.m, [0, -14])); delante += `<circle cx="${f1(x.m[0])}" cy="${f1(x.m[1] - 6)}" r="7.500" fill="none" class="agarre"/>`; }
+  if (e.con === 'barraBaja') { detras += pata([x.m[0], x.m[1]], [x.m[0], 184]); delante += `<circle class="eje" cx="${f1(x.m[0])}" cy="${f1(x.m[1])}" r="4"/>`; }
+  if (e.con === 'mina') {
+    // Barra con la otra punta en el suelo, delante; el disco va justo antes de las manos.
+    const d = uni([e.eje[0] - x.m[0], e.eje[1] - x.m[1]]), k = sum(x.m, d, 17), g = f1(Math.atan2(d[1], d[0]) * 180 / Math.PI);
+    medio += `<path class="pal" d="M${P(e.eje)}L${P(sum(x.m, d, -5))}"/>` + polea(e.eje);
+    delante += `<g transform="translate(${P(k)}) rotate(${g})"><rect class="dis" x="-4" y="-17" width="8" height="34" rx="2.500"/></g>`;
+  }
+  if (e.con === 'colgado') { const z = sum(x.m, [0, p.l]); delante += cable(x.m, z) + disco(z[0], z[1], 11) + `<circle class="eje" cx="${f1(x.m[0])}" cy="${f1(x.m[1])}" r="4.500"/>`; }
+  if (e.con === 'pinza') delante += `<path class="agarre" fill="none" d="M${P(sum(x.m, [-p.l, 9]))}L${P(sum(x.m, [0, -9]))}L${P(sum(x.m, [p.l, 9]))}"/>`;
+  if (e.con === 'cojinHombro') {
+    const b = sum(sum(x.S, x.u, 9), x.f, 1), z = sum(sum(b, x.f, -26), x.u, 2);
+    medio += `<path class="pal" d="M${P(z)}L${P(b)}"/>`; delante += `<path class="coj" stroke-width="7" d="M${P(sum(b, x.f, -8))}L${P(sum(b, x.f, 7))}"/>`;
+    if (e.carga) detras += disco(z[0], z[1], 15);
+  }
+  if (e.con === 'cojinPierna') { const k = [x.pie[0] - 4, x.pie[1] - 50]; delante += `<path class="coj" stroke-width="9" d="M${P(sum(k, [-13, 0]))}L${P(sum(k, [9, 0]))}"/>`; medio += `<path class="pal" d="M${P(k)}L156 ${f1(k[1] + 4)}V178"/>` + disco(156, k[1] + 4, 14); }
+  if (e.con === 'cintura') { const b = sum(x.c, x.f, 9), z = [b[0] + 6, 172]; medio += cable(b, z); delante += disco(z[0], z[1], 11) + `<path class="agarre" d="M${P(sum(x.c, x.f, -9))}L${P(b)}"/>`; detras += pata([138, 72], [138, 184]) + pata([126, 72], [140, 72]); }
+  if (e.con === 'cintura2') { const b = sum(x.c, x.f, 13); medio += `<path class="pal" d="M150 178L${P(b)}"/>` + polea([150, 178]); delante += `<circle class="cojr" cx="${f1(b[0])}" cy="${f1(b[1])}" r="8"/>`; }
+  if (e.con === 'pesoCadera') delante += manc(sum(x.c, x.f, 14), 90);
+  if (e.con === 'pesoPie') delante += manc(sum(x.pie, [2, -10]), 90);
+  if (e.con === 'pelota') medio += `<circle class="cojr" cx="${f1(x.pie[0])}" cy="${f1(x.pie[1] + 21)}" r="17.500"/>`;
+  if (e.con === 'topePie') delante += `<circle class="cojr" cx="${f1(x.pie[0] + 6)}" cy="${f1(x.pie[1] - 10)}" r="6"/>` + pata([x.pie[0] + 6, x.pie[1] - 4], [x.pie[0] + 6, 184]);
+  if (e.con === 'placaV') { const q = sum(x.pie, [7, 0]); medio += `<path class="plat" d="M${P(sum(q, [0, -28]))}L${P(sum(q, [0, 18]))}"/><path class="pal" d="M${P(q)}L186 ${f1(q[1])}"/>` + torre(188, 90); }
+  if (e.con === 'cablePie') { const z = sum(x.pie, [0, -6]); detras += torre(e.desde[0] + 8, 60) + polea(e.desde); delante += cable(e.desde, z) + `<path class="agarre" d="M${P(sum(z, [-5, 0]))}L${P(sum(z, [5, 0]))}"/>`; }
+  if (e.con === 'trineo') detras += pata([146, 96], [146, 176]) + '<path class="plat" d="M128 180H190"/>' + pata([172, 140], [172, 178]) + disco(172, 160, 17);
   if (e.polea && e.cuerda) {
     // La cuerda pasa por la mano: el cable se engancha por debajo y el nudo asoma por arriba.
     const d = uni([e.polea[0] - x.m[0], e.polea[1] - x.m[1]]), q = sum(x.m, d, 15), z = sum(x.m, d, -8);
@@ -183,7 +242,7 @@ function equipo(e, x, p) {
   if (e.con === 'barraEspalda') { const b = sum(sum(x.S, x.f, -9), x.u, 5); detras += disco(b[0], b[1], 21); delante += `<circle class="eje" cx="${f1(b[0])}" cy="${f1(b[1])}" r="3.200"/>`; }
   if (e.con === 'barraCadera') { const b = sum(x.c, x.f, 13); detras += disco(b[0], b[1], 21); delante += `<circle class="eje" cx="${f1(b[0])}" cy="${f1(b[1])}" r="3.200"/>`; }
   if (e.con === 'mancuerna') { delante += manc(x.m, e.gira ?? 0); }
-  if (e.con === 'palanca') { medio += `<path class="pal" d="M${P(e.eje)}L${P(x.m)}"/>` + polea(e.eje); delante += `<path class="agarre" d="M${P(sum(x.m, [0, -6]))}L${P(sum(x.m, [0, 6]))}"/>`; }
+  if (e.con === 'palanca') { if (e.carga) detras += disco(e.eje[0] + (x.m[0] - e.eje[0]) * 0.35, e.eje[1] + (x.m[1] - e.eje[1]) * 0.35, 16); medio += `<path class="pal" d="M${P(e.eje)}L${P(x.m)}"/>` + polea(e.eje); delante += `<path class="agarre" d="M${P(sum(x.m, [0, -6]))}L${P(sum(x.m, [0, 6]))}"/>`; }
   if (e.con === 'volante') {
     // Torre detrás del asiento y una palanca que gira a la altura del hombro, por fuera del brazo.
     const d = uni([x.m[0] - e.eje[0], x.m[1] - e.eje[1]]), n = [d[1], -d[0]];
@@ -205,23 +264,39 @@ function equipo(e, x, p) {
   if (e.con === 'rodillo') { const pie = x.pie; medio += `<path class="pal" d="M${P(e.eje)}L${P(pie)}"/>` + polea(e.eje); delante += `<circle class="cojr" cx="${f1(pie[0] + e.rod2[0])}" cy="${f1(pie[1] + e.rod2[1])}" r="6"/>`; }
   if (e.con === 'plataforma') { const n = uni([1, -1]), q = sum(x.pie, n, 7), t = nor(n); medio += `<path class="plat" d="M${P(sum(q, t, -26))}L${P(sum(q, t, 22))}"/>`; }
   if (e.con === 'rueda') { delante += `<circle class="dis" cx="${f1(x.m[0])}" cy="${f1(x.m[1] + 5)}" r="11"/><circle class="eje" cx="${f1(x.m[0])}" cy="${f1(x.m[1] + 5)}" r="3"/>`; }
-  if (e.con === 'pecho') { const b = x.T(0.86, 15); delante += `<circle class="cojr" cx="${f1(b[0])}" cy="${f1(b[1])}" r="6"/>`; medio += `<path class="pal" d="M${P(e.eje)}L${P(b)}"/>` + polea(e.eje); }
+  if (e.con === 'pecho') { const b = x.T(0.86, e.tras ? -16 : 15); delante += `<circle class="cojr" cx="${f1(b[0])}" cy="${f1(b[1])}" r="6"/>`; medio += `<path class="pal" d="M${P(e.eje)}L${P(b)}"/>` + polea(e.eje); }
   return { detras, medio, delante };
 }
-function equipoFrente(e, d, i, cy, S) {
-  let detras = e.sinSuelo ? '' : '<path class="suelo" d="M8 185H192"/>', delante = '';
+function equipoFrente(e, d, i, cy, S, p) {
+  // fijo: lo que no gira con el tronco.
+  let detras = e.sinSuelo ? '' : '<path class="suelo" d="M8 185H192"/>', delante = '', fijo = '';
+  if (e.guia) detras += guias(e.guia);
+  if (e.tabla) fijo += `<path class="plat" d="M74 ${f1(cy + 92)}H126"/>` + cable([100, cy + 94], [100, 198]);
+  if (e.con === 'rusa') delante += rusa(d) + rusa([200 - i[0], i[1]]);
+  if (e.con === 'barraCable') { detras += polea([100, 176]) + cable([100, 172], [100, d[1]]); delante += barraLarga(100, d[1], 30); }
+  if (e.con === 'cojines') delante += [d, [200 - i[0], i[1]]].map((q, k) => { const s = k ? -1 : 1, z = [q[0] - 6 * s, q[1] - 7]; return `<path class="pal" d="M${P(z)}L${P([100 + s * 62, 132])}"/>${cojin(sum(z, [-7, 0]), sum(z, [7, 0]))}`; }).join('');
+  if (e.con === 'cojinRodilla') fijo += [1, -1].map((s) => { const x = 100 + s * (p.rod[0] - 100 + (e.fuera ? 13 : -11)); return `<path class="pal" d="M${f1(x)} ${f1(p.rod[1])}L${100 + s * 12} 182"/>${cojin([x, p.rod[1] - 9], [x, p.rod[1] + 9], 9)}`; }).join('');
+  if (e.con === 'goma') fijo += `<path class="agarre" d="M${P([200 - p.rod[0], p.rod[1] - 9])}L${P([p.rod[0], p.rod[1] - 9])}"/>`;
+  if (e.con === 'cableTobillo') { const z = sum(p.pies, [0, -6]); detras += torre(e.desde[0] > 100 ? e.desde[0] + 8 : e.desde[0] - 8, 60) + polea(e.desde); fijo += cable(e.desde, z) + `<path class="agarre" d="M${P(sum(z, [-6, 0]))}L${P(sum(z, [6, 0]))}"/>`; }
+  if (e.con === 'minaF') delante += `<path class="pal" d="M100 178L${P(d)}"/>` + polea([100, 178]) + disco(100 + (d[0] - 100) * 0.7, 178 + (d[1] - 178) * 0.7, 12);
   const iz = [200 - i[0], i[1]];
   if (e.mueble) detras += MUEBLE[e.mueble]();
-  if (e.con === 'barra') { delante += barraLarga(100, d[1], 84) + [24, 32, 168, 176].map((x, k) => `<rect class="dis" x="${x - 3}" y="${f1(d[1] - (k % 3 ? 17 : 12))}" width="6" height="${k % 3 ? 34 : 24}" rx="2"/>`).join(''); }
+  if (e.con === 'barra') { delante += barraLarga(100, d[1], 84) + [24, 32, 168, 176].map((x, k) => `<rect class="dis" x="${x - 3}" y="${f1(d[1] - (k % 3 ? 17 : 12) * (e.gr ?? 1))}" width="6" height="${(k % 3 ? 34 : 24) * (e.gr ?? 1)}" rx="2"/>`).join(''); }
   if (e.con === 'mancuerna') delante += manc(d, e.gira ?? 0) + (e.uni ? '' : manc(iz, -(e.gira ?? 0)));
   if (e.con === 'jalon' && e.uni) { detras += polea([d[0], 10]) + cable([d[0], 14], d); delante += barraLarga(d[0], d[1], 9); }
   else if (e.con === 'jalon') { detras += polea([100, 10]) + cable([100, 14], [100, d[1]]); delante += barraLarga(100, d[1], 54); }
   if (e.con === 'fija') detras += '<rect class="maq" x="30" y="' + f1(d[1] - 2.5) + '" width="140" height="5" rx="2.500"/>';
-  if (e.con === 'cables') { detras += torre(12) + torre(188) + polea([20, 22]) + polea([180, 22]) + cable([180, 22], d) + (e.uni ? '' : cable([20, 22], iz)); }
-  if (e.con === 'cableBajo') { detras += torre(22) + polea([32, 166]); delante += cable([32, 166], d); }
+  if (e.con === 'cables') {
+    const y = e.alto ?? 22, [a, b] = e.cruza ? [20, 180] : [180, 20];
+    detras += torre(12) + torre(188) + polea([20, y]) + polea([180, y]);
+    const c = cable([a, y], d) + (e.uni ? '' : cable([b, y], iz));
+    if (e.cruza) delante += c; else if (p.gi != null) fijo += cable([a, y], girado(d, p.gi, cy)); else detras += c;
+  }
+  if (e.con === 'cableBajo') { const y = e.alto ?? 166; detras += torre(22) + polea([32, y]); delante += cable([32, y], d); }
   if (e.con === 'palancas') { detras += torre(100, 4, 150) + `<path class="pal" d="M100 10L${P([d[0] + 2, 16])}L${P(d)}M100 10L${P([iz[0] - 2, 16])}L${P(iz)}"/>`; delante += `<path class="agarre" d="M${P(sum(d, [0, -9]))}V${f1(d[1] + 9)}M${P(sum(iz, [0, -9]))}V${f1(iz[1] + 9)}"/>`; }
-  return { detras, delante };
+  return { detras, delante, fijo };
 }
+const girado = ([x, y], g, cy) => { const a = g * Math.PI / 180, dx = x - 100, dy = y - cy; return [100 + dx * Math.cos(a) - dy * Math.sin(a), cy + dx * Math.sin(a) + dy * Math.cos(a)]; };
 
 /* ---------- Posturas ---------- */
 const dePie = { c: [98, 92.5], t: 2, p: [98, 176] };
@@ -299,6 +374,7 @@ export const POSTURAS = {
   'elevacion-piernas': { mueble: 'barraFija', sinSuelo: 1, A: { c: [98, 112], t: 2, p: [98, 194], m: [100, 11] }, B: { c: [96, 112], t: -4, p: [172, 98], m: [100, 11] } },
   rueda: { con: 'rueda', pie: 80, A: { c: [72, 138], t: 58, p: [34, 172], m: [118, 168] }, B: { c: [92, 148], t: 82, p: [40, 172], m: [180, 168] } },
 };
+Object.assign(POSTURAS, mas(POSTURAS));
 // Unilateral: se mueve solo el lado de cerca y el otro descansa.
 const LEJOS = { prensa: [96, 174], gemelo: [76, 160] };
 const unilaterales = new Map();
@@ -321,7 +397,9 @@ export function figura(ej, k, contenido = false) {
   const e = ej.uni ? conUno(POSTURAS[cual], cual, ej.grupo === 'pierna') : POSTURAS[cual];
   const p = mez(e.A, { ...e.A, ...e.B }, k ?? e.k ?? 1);
   if (e.arco) p.m = enArco(e, p, k ?? e.k ?? 1);
-  const dentro = (e.v ? frente : perfil)(e, p, { p: ej.p, s: ej.s });
+  let dentro = (e.v ? frente : perfil)(e, p, { p: ej.p, s: ej.s });
+  // vista: se ve de más lejos, para que quepan los brazos arriba. [tamaño, a la derecha, abajo], sin mover el suelo.
+  if (e.vista) { const [z, dx, dy] = e.vista; dentro = `<g transform="translate(${f1(100 * (1 - z) + dx)} ${f1(185 * (1 - z) + dy)}) scale(${z})">${dentro}</g>`; }
   return contenido ? dentro : `<svg class="fig" viewBox="0 0 200 200" aria-hidden="true">${dentro}</svg>`;
 }
 

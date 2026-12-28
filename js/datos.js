@@ -1,4 +1,5 @@
-// Catálogo: ejercicios (con técnica), músculos, rangos y logros.
+// Catálogo: ejercicios (con técnica), músculos, rangos y logros. Los añadidos el 29/12/2026 están en catalogo.js.
+import { MAS } from './catalogo.js';
 
 // paso: lo que sube o baja cada toque. ayuda: cómo se cuenta el peso.
 export const TIPOS = {
@@ -7,6 +8,11 @@ export const TIPOS = {
   maquina: { nombre: 'Máquina', paso: 5, inicio: 20, ayuda: 'kg que marca la máquina' },
   polea: { nombre: 'Polea', paso: 2.5, inicio: 10, ayuda: 'kg que marca la polea' },
   discos: { nombre: 'Barra con discos', paso: 2.5, inicio: 20, ayuda: 'kg de los discos que pones, sin contar la barra' },
+  palancas: { nombre: 'Máquina de discos', paso: 2.5, inicio: 20, ayuda: 'kg de los discos que pones, sumando los dos lados' },
+  multipower: { nombre: 'Multipower', paso: 2.5, inicio: 20, ayuda: 'kg de los discos que pones, sin contar la barra' },
+  una: { nombre: 'Una mancuerna', paso: 2, inicio: 8, ayuda: 'kg de la mancuerna' },
+  rusa: { nombre: 'Pesa rusa', paso: 4, inicio: 8, ayuda: 'kg de cada pesa' },
+  disco: { nombre: 'Un disco', paso: 2.5, inicio: 5, ayuda: 'kg del disco' },
   corporal: { nombre: 'Peso corporal', paso: 2.5, inicio: 0, ayuda: 'kg añadidos (0 sin lastre)' },
 };
 
@@ -113,10 +119,25 @@ elevacion-piernas|Elevación de piernas|corporal|60|abdomen|oblicuos|Colgado de 
 rueda|Rueda abdominal|corporal|60|abdomen|dorsal,oblicuos|De rodillas, brazos estirados y abdomen apretado.;Rueda hacia delante hasta donde controles.;Vuelve sin doblar los brazos.|Dejar que se hunda la espalda baja.`,
 };
 
-export const EJERCICIOS = Object.entries(TABLA).flatMap(([grupo, filas]) => filas.trim().split('\n').map((f) => {
-  const [id, nombre, tipo, desc, p, s, tec, evita] = f.split('|');
-  return { id, nombre, grupo, tipo, desc: +desc, p: p.split(','), s: s ? s.split(',') : [], tec: tec.split(';'), evita };
-}));
+// Otros nombres con los que se buscan los de arriba, incluidos los de Symmetry. Los de catalogo.js los llevan en su fila.
+const OTROS = {
+  'press-banca': 'plano barra recta bench', 'press-inclinado-barra': 'press de banca inclinado barra recta superior', 'press-inclinado-mancuernas': 'press de banca inclinado superior',
+  contractora: 'aperturas de pecho pec deck peck deck mariposa', 'cruce-poleas': 'cable cruces', flexiones: 'flexion convencional lagartijas push up', fondos: 'dips',
+  'jalon-pecho': 'agarre prono polea al pecho', dominadas: 'dominada agarre prono pull up', 'remo-t': 'remo en barra t', 'remo-t-apoyo': 'remo en barra t maquina', 'remo-polea': 'agarre cerrado cable gironda',
+  'pullover-polea': 'brazos rectos cable', 'peso-muerto': 'deadlift convencional', hiperextensiones: 'extension lumbar banco romano',
+  'press-hombro-mancuernas': 'press de hombros sentado', 'press-hombro-maquina': 'press de hombros', 'elevaciones-laterales-polea': 'unilaterales polea baja cable', 'contractora-inversa': 'aperturas inversas pec deck posterior', 'face-pull': 'face pull cable', pajaros: 'elevaciones posteriores', encogimientos: 'trapecio shrug',
+  'curl-martillo': 'bilateral hammer', 'curl-inclinado': 'curl de biceps inclinado agarre supino', 'curl-predicador': 'scott', 'curl-polea': 'cable', 'curl-martillo-polea': 'cuerda cable',
+  'triceps-polea': 'barra recta cable jalon', 'triceps-cabeza': 'cuerda cable', 'press-frances': 'rompecraneos ez', 'fondos-banco': 'dips',
+  sentadilla: 'barra alta squat', prensa: '45 leg press', hack: 'sentadilla jaca', zancadas: 'lunge', 'peso-muerto-rumano': 'rdl', 'extension-cuadriceps': 'extension de rodilla maquina', 'curl-femoral': 'tumbado isquios', 'hip-thrust': 'hip thrust barra', gemelo: 'de pie pantorrilla',
+  'crunch-polea': 'encogimiento abdominal cable', 'crunch-maquina': 'encogimiento abdominal', 'elevacion-piernas': 'colgado', rueda: 'ab wheel',
+};
+
+// solo: ya se hace con un lado o no tiene sentido hacerlo así, y no ofrece el unilateral.
+const leer = ([grupo, filas]) => filas.trim().split('\n').map((f) => {
+  const [ide, nombre, tipo, desc, p, s, tec, evita, otros] = f.split('|'), id = ide.replace('*', '');
+  return { id, nombre, grupo, tipo, desc: +desc, p: p.split(','), s: s ? s.split(',') : [], tec: tec.split(';'), evita, otros: otros ?? OTROS[id] ?? '', solo: ide.endsWith('*') };
+});
+export const EJERCICIOS = Object.keys(TABLA).flatMap((g) => [...leer([g, TABLA[g]]), ...leer([g, MAS[g]])]);
 
 // Las rutinas que la app traía hechas. Jorge no las quiere (29/12/2026): se quitan al abrir la app o al recuperar una copia vieja.
 // Solo si conservan su nombre: con otro nombre es que se la quedó como suya. Los entrenos hechos con ellas no se tocan.

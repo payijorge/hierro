@@ -2,7 +2,7 @@
 import { TIPOS, GRUPOS } from './datos.js';
 import * as L from './logica.js';
 import * as V from './vistas.js';
-import { animar } from './figura.js';
+import { animar, figura } from './figura.js';
 
 // La app se llamó Hierro: la clave y las versiones siguen con ese nombre para no perder los entrenos.
 const CLAVE = 'hierro';
@@ -44,6 +44,12 @@ history.scrollRestoration = 'manual';
 let rutaAnterior = null, navegado = false, parar = () => {};
 const alturas = new Map();
 
+// Los dibujos de las listas largas se hacen al acercarse a ellos.
+const pincel = new IntersectionObserver((l) => {
+  for (const { target: s, isIntersecting: si } of l) if (si) { pincel.unobserve(s); s.innerHTML = figura(L.buscarEjercicio(e, decodeURIComponent(s.dataset.dib)), undefined, true); }
+}, { rootMargin: '500px 0px' });
+const dibujar = (donde) => { for (const s of donde.querySelectorAll('[data-dib]')) pincel.observe(s); };
+
 // Solo se mueven los dibujos que se están viendo.
 function moverDibujos() {
   parar();
@@ -78,6 +84,7 @@ function pintar() {
   const carriles = misma ? [...vista.querySelectorAll('.carril')].map((x) => x.scrollLeft) : [];
   vista.innerHTML = v;
   vista.querySelectorAll('.carril').forEach((x, i) => { x.scrollLeft = carriles[i] || 0; });
+  dibujar(vista);
   moverDibujos();
   $('menu').innerHTML = V.menu(ruta, e);
   document.body.classList.toggle('sin-menu', !['', 'rutinas', 'progreso', 'ejercicios'].includes(ruta));
@@ -111,6 +118,7 @@ function avisar(texto, ms = 2600, clase = '') {
 let alEscoger = null, filtro = [];
 function abrir(contenido) {
   dialogo.innerHTML = contenido;
+  dibujar(dialogo);
   dialogo.returnValue = '';
   dialogo.scrollTop = 0;
   if (!dialogo.open) dialogo.showModal();
@@ -127,7 +135,7 @@ const esperar = (contenido, leer = (v) => v) => new Promise((ok) => {
 const preguntar = (o) => esperar(V.pregunta(o));
 const confirmar = async (titulo, texto, sí, no = 'Cancelar') => (await preguntar({ titulo, texto, botones: [{ texto: sí, valor: 'si', clase: 'peligro' }, { texto: no, valor: '', clase: 'principal' }] })) === 'si';
 const elegirEjercicio = (fn, grupos = []) => { alEscoger = fn; filtro = [...grupos]; abrir(V.elegir(e, filtro)); };
-const refrescarLista = () => { $('resultados').innerHTML = V.resultados(e, $('busca').value, filtro); };
+const refrescarLista = () => { $('resultados').innerHTML = V.resultados(e, $('busca').value, filtro); dibujar(dialogo); };
 dialogo.addEventListener('click', (ev) => { if (ev.target === dialogo) dialogo.close(); });
 
 /* ---------- Pantalla encendida, sonido y relojes ---------- */
@@ -635,7 +643,7 @@ document.addEventListener('input', (ev) => {
   const t = ev.target, c = t.dataset.c;
   if (c === 'escalera') $('e-ver').textContent = V.verEscalera(leerEscalera().esc);
   if (c === 'busca') refrescarLista();
-  else if (c === 'busca-l') { ui.busca = t.value; $('biblioteca').innerHTML = V.biblioteca(e, ui); }
+  else if (c === 'busca-l') { ui.busca = t.value; $('biblioteca').innerHTML = V.biblioteca(e, ui); dibujar(vista); }
   else if (c === 'r-nombre') { rutinaAbierta().nombre = t.value.trim() || 'Rutina'; guardar(); }
 });
 document.addEventListener('change', (ev) => {
