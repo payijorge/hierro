@@ -87,18 +87,18 @@ export function inicio(e, ui, ahora) {
         const t = L.sumarDias(lunes, i), h = semana.filter((s) => L.inicioDia(s.inicio) === t), hoy = L.inicioDia(ahora) === t;
         return html`<li class="${h.length ? 'si' : ''} ${hoy ? 'hoy' : ''}"><span>${d}</span>${h.length ? html`<a href="#/sesion/${h[0].id}" aria-label="${fechaLarga(t)}: ${h[0].nombre}">${IC.hecho}</a>` : html`<i>${new Date(t).getDate()}</i>`}</li>`;
       })}</ol></section>
+    ${ult && html`<section><div class="titulo"><h2>Último entreno</h2><a class="accion" href="#/historial">Ver todos</a></div>${tarjetaSesion(e, ult, ahora)}</section>`}
     <a class="tarjeta enlace" href="#/recuperacion">
       <div class="titulo"><h2>Recuperación</h2>${IC.sigue}</div>
       <div class="recu">${crudo(cuerpo(f))}<div>${calientes.length ? html`<p>${calientes[0][1] > 0.5 ? html`<b>${MUSCULOS[calientes[0][0]].nombre}</b> sigue cansado.` : 'Casi todo descansado: puedes darle a lo que quieras.'}</p>
         <ul class="lista-calor">${calientes.slice(0, 4).map(([m, v]) => html`<li><span>${MUSCULOS[m].nombre}</span><b>${Math.round((1 - v) * 100)} %</b></li>`)}</ul>` : html`<p>Todo descansado. Lo que entrenes se irá encendiendo, de azul a rosa, y se apagará con los días.</p>`}</div></div></a>
+    <a class="tarjeta enlace" href="#/progreso/cuerpo"><div class="titulo"><h2>Peso corporal</h2>${IC.sigue}</div>
+      ${pesos.length ? html`<div class="pesito"><p><b class="grande">${L.num(pesos.at(-1).media, 1)}</b> kg de tendencia</p>${chispa(pesos.map((p) => p.media))}</div>` : html`<p class="nota">Apúntalo para ver si bajas de verdad, sin que te engañe el agua de un día.</p>`}</a>
     ${e.rutinas.length > 0 && html`<section><div class="titulo"><h2>Tus rutinas</h2></div><div class="carril">
       ${e.rutinas.map((x) => {
         const s = L.seriesPorMusculo(e, x.ejercicios), d = L.descansado(f, Object.keys(s).filter((m) => s[m] >= 3));
         return html`<a class="carta" href="#/rutina/${x.id}">${mapa(s)}<b>${x.nombre}</b><small>${ultima(x.id) ? L.haceCuanto(ultima(x.id), ahora) : 'sin estrenar'}</small><small class="${d < 50 ? 'caliente' : 'frio'}">${d} % descansado</small></a>`;
       })}</div></section>`}
-    <a class="tarjeta enlace" href="#/progreso/cuerpo"><div class="titulo"><h2>Peso corporal</h2>${IC.sigue}</div>
-      ${pesos.length ? html`<div class="pesito"><p><b class="grande">${L.num(pesos.at(-1).media, 1)}</b> kg de tendencia</p>${chispa(pesos.map((p) => p.media))}</div>` : html`<p class="nota">Apúntalo para ver si bajas de verdad, sin que te engañe el agua de un día.</p>`}</a>
-    ${ult && html`<section><div class="titulo"><h2>Último entreno</h2><a class="accion" href="#/historial">Ver todos</a></div>${tarjetaSesion(e, ult, ahora)}</section>`}
     ${pide && html`<p class="recuerdo">Tus datos solo están en este móvil. <a href="#/ajustes">Guarda una copia</a></p>`}`;
 }
 const racha = L.racha;
