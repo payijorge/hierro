@@ -261,8 +261,11 @@ function marcar(i, j) {
   pintarTeclado();
   latir();
   pintarBloque(i);
-  if (record) avisar(`Récord: ${L.textoSerie(tipo, s)}`, 3200, 'oro');
-  if (x.series.every((y) => y.hecha)) { const k = a.ejercicios.findIndex((y, n) => n > i && y.series.some((z) => !z.hecha)); if (k >= 0) setTimeout(() => aLaVista($('ej-' + k)), 350); else if (a.grupos && !quedan) setTimeout(() => aLaVista($('anadir-ej'), 'center'), 350); }
+  // Lo pidió él: enterarse al momento de si va mejor o peor, sin tener que ir a compararlo.
+  const dif = !a.editaDe && L.compararSerie(s, V.anteriorDe(x, j, V.ultimasDe(e, x)));
+  if (record) avisar(`Récord: ${L.textoSerie(tipo, s)}${dif && dif.estado === 'mas' ? `. ${dif.frase}` : ''}`, 3600, 'oro');
+  else if (dif && !L.esTramo(s)) avisar(dif.frase, 3000, dif.estado);
+  if (x.series.every((y) => y.hecha)) { const k = a.ejercicios.findIndex((y, n) => n > i && y.series.some((z) => !z.hecha)); if (k >= 0) setTimeout(() => aLaVista($('mejora-' + i) ?? $('ej-' + k)), 350); else if (a.grupos && !quedan) setTimeout(() => aLaVista($('anadir-ej'), 'center'), 350); }
 }
 // Marca de golpe la escalera que toca, para no andar con el móvil entre tramo y tramo.
 function escaleraHecha(i) {

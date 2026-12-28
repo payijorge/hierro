@@ -162,6 +162,32 @@ export function textoSerie(tipo, s) {
   return `${tipo === 'corporal' ? '+' : ''}${num(s.kg)} kg × ${s.reps}`;
 }
 
+/* Hoy contra la última vez. estado: mas, menos, igual o mixto (sube una cosa y baja la otra). */
+const signo = (n) => `${n > 0 ? '+' : '−'}${num(Math.abs(n))}`;
+const cuantas = (n, una, varias) => `${num(Math.abs(n))} ${Math.abs(n) === 1 ? una : varias}`;
+export function compararSerie(hoy, antes) {
+  if (!antes || hoy?.kg == null || hoy.reps == null) return null;
+  const dk = Math.round((hoy.kg - antes.kg) * 100) / 100, dr = hoy.reps - antes.reps;
+  const kg = dk && `${num(Math.abs(dk))} kg`, reps = dr && cuantas(dr, 'repetición', 'repeticiones'), va = (n) => (n > 0 ? 'más' : 'menos');
+  const estado = !dk && !dr ? 'igual' : dk >= 0 && dr >= 0 ? 'mas' : dk <= 0 && dr <= 0 ? 'menos' : 'mixto';
+  return {
+    estado, corto: [dk && `${signo(dk)} kg`, dr && `${signo(dr)} rep.`].filter(Boolean),
+    frase: `${estado === 'igual' ? 'Igual' : !dk || !dr ? `${kg || reps} ${va(dk || dr)}` : estado === 'mixto' ? `${kg} ${va(dk)} y ${reps} ${va(dr)}` : `${kg} y ${reps} ${va(dk)}`} que la última vez`,
+  };
+}
+// Todo el ejercicio: cuenta la mejor serie y lo movido en total. El calentamiento, no.
+export function compararEjercicio(tipo, hoy, antes) {
+  const a = efectivas(antes ?? []), h = efectivas(hoy).filter((s) => s.kg != null && s.reps != null);
+  if (!a.length || !h.length) return null;
+  const suma = (l, f) => l.reduce((t, s) => t + f(s), 0), reps = (s) => s.reps, total = tipo === 'corporal' ? reps : (s) => s.kg * s.reps, tope = (l) => Math.max(...l.map((s) => s.kg));
+  const dif = (f) => Math.round((f(h) - f(a)) * 100) / 100;
+  const dk = dif(tope), dr = dif((l) => suma(l, reps)), ds = dif(cuentan), dt = dif((l) => suma(l, total)), dp = dif((l) => puntos(tipo, mejorSerie(tipo, l)));
+  const estado = !dk && !dr && !ds && !dt && !dp ? 'igual' : dp >= 0 && dt >= 0 ? 'mas' : dp <= 0 && dt <= 0 ? 'menos' : 'mixto';
+  const titulo = estado === 'mixto' ? (dk > 0 && dr < 0 ? 'Más peso y menos repeticiones' : dk < 0 && dr > 0 ? 'Menos peso y más repeticiones' : 'Parecido a la última vez')
+    : { mas: 'Mejor que la última vez', menos: 'Menos que la última vez', igual: 'Igual que la última vez' }[estado];
+  return { estado, titulo, cambios: [dk && `${signo(dk)} kg de peso`, dr && `${signo(dr)} rep. en total`, ds && `${ds > 0 ? '+' : '−'}${cuantas(ds, 'serie', 'series')}`].filter(Boolean), antes: mejorSerie(tipo, a), hoy: mejorSerie(tipo, h) };
+}
+
 // Doble progresión: si la última vez se llegó al máximo en todas, toca subir el peso.
 export function propuesta(tipo, objetivo, ultimas) {
   const u = efectivas(ultimas || []);

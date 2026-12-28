@@ -139,14 +139,17 @@ const PISTA = {
   lastre: (x) => `Llegaste a ${x.max} en todas: haz más o añade lastre.`,
 };
 // Las escaleras se comparan con escaleras y lo normal con lo normal.
-export const ultimasDe = (e, x) => L.historial(e, x.ej, e.activa.inicio).filter((h) => h.series.some(L.esTramo) === !!x.esc).at(-1)?.series ?? [];
+const ultimaVez = (e, x) => L.historial(e, x.ej, e.activa.inicio).filter((h) => h.series.some(L.esTramo) === !!x.esc).at(-1);
+export const ultimasDe = (e, x) => ultimaVez(e, x)?.series ?? [];
+// La serie de la última vez que toca comparar: primera con primera, segunda con segunda.
+export const anteriorDe = (x, j, ultimas) => (x.series[j].t === 'C' ? null : L.efectivas(ultimas)[L.efectivas(x.series.slice(0, j + 1)).length - 1]);
 const textoEsc = (c) => `de ${c.de} a ${c.a}`;
 
 export function filaSerie(e, x, i, j, ui, ultimas, todas) {
   const ej = L.buscarEjercicio(e, x.ej), s = x.series[j];
   const sug = L.sugerencia(ej.tipo, x, j, ultimas);
   const hasta = x.series.slice(0, j + 1), tramo = L.esTramo(s);
-  const ant = s.t === 'C' ? null : L.efectivas(ultimas)[L.efectivas(hasta).length - 1];
+  const ant = anteriorDe(x, j, ultimas), dif = s.hecha && L.compararSerie(s, ant);
   const celda = (campo, rot) => {
     const sel = ui.tecla && ui.tecla.i === i && ui.tecla.j === j && ui.tecla.campo === campo;
     const v = s[campo] ?? sug[campo];
@@ -155,7 +158,7 @@ export function filaSerie(e, x, i, j, ui, ultimas, todas) {
   const rec = s.hecha && s.t !== 'e' && L.esRecord(ej.tipo, s, [...todas, ...(todas.length ? x.series.slice(0, j).filter((y) => y.hecha) : [])]);
   return html`<li class="fila-serie ${s.hecha ? 'hecha' : ''} ${rec ? 'rec' : ''} ${s.t === 'E' ? 'abre' : ''}">
     <button class="num t${s.t}" data-a="menu-serie" data-i="${i}" data-j="${j}" aria-label="Serie ${j + 1}, ${L.TIPOS_SERIE[s.t]}. ${tramo ? 'Borrar' : 'Cambiar tipo o borrar'}">${tramo ? L.posicionTramo(x.series, j) + 1 : s.t === 'N' ? L.cuentan(hasta) : s.t}</button>
-    <span class="antes">${rec ? html`<span class="medalla">${IC.trofeo}Récord</span>` : ant ? (ej.tipo === 'corporal' && !ant.kg ? `${ant.reps} rep.` : `${L.num(ant.kg)} × ${ant.reps}`) : '–'}</span>
+    <span class="antes ${dif ? 'comparada' : ''}">${rec ? html`<span class="medalla">${IC.trofeo}Récord</span>` : ant ? html`<span>${ej.tipo === 'corporal' && !ant.kg ? `${ant.reps} rep.` : `${L.num(ant.kg)} × ${ant.reps}`}</span>` : '–'}${dif && html`<b class="${dif.estado}">${dif.corto.length ? dif.corto.map((t) => html`<span>${t}</span>`) : 'Igual'}</b>`}</span>
     ${celda('kg', 'Peso')}${celda('reps', 'Repeticiones')}
     <button class="visto" data-a="visto" data-i="${i}" data-j="${j}" aria-pressed="${String(s.hecha)}" aria-label="Serie ${j + 1} hecha">${IC.hecho}</button></li>`;
 }
@@ -178,7 +181,13 @@ function bloque(e, x, i, ui) {
     <div class="fila-serie rotulos" aria-hidden="true"><span>Serie</span><span>Anterior</span><span>${ej.tipo === 'corporal' ? '+ kg' : 'kg'}</span><span>Rep.</span><span></span></div>
     <ol>${x.series.map((s, j) => filaSerie(e, x, i, j, ui, ultimas, todas))}</ol>
     ${x.esc && x.series.some((s) => L.esTramo(s) && !s.hecha) && html`<button class="boton" data-a="escalera-hecha" data-i="${i}">${IC.hecho}Escalera entera hecha</button>`}
-    <button class="anadir" data-a="otra-serie" data-i="${i}">${IC.mas}${x.esc ? 'Añadir otra escalera' : 'Añadir serie'}</button></section>`;
+    <button class="anadir" data-a="otra-serie" data-i="${i}">${IC.mas}${x.esc ? 'Añadir otra escalera' : 'Añadir serie'}</button>${listo && mejora(e, x, ej, i)}</section>`;
+}
+// Al acabar un ejercicio: qué ha cambiado desde la última vez. Se queda ahí, entre ese y el siguiente.
+function mejora(e, x, ej, i) {
+  const u = ultimaVez(e, x), c = u && L.compararEjercicio(ej.tipo, x.series, u.series);
+  if (!c) return '';
+  return html`<div class="mejora ${c.estado}" id="mejora-${i}">${{ mas: IC.arriba, menos: IC.abajo, igual: IC.hecho, mixto: IC.cambiar }[c.estado]}<div class="crece"><small>${ej.nombre}</small><b>${c.titulo}</b>${c.cambios.length > 0 && html`<p>${c.cambios.map((t) => html`<span>${t}</span>`)}</p>`}<small>${c.estado === 'igual' ? `${mayus(L.haceCuanto(u.sesion.inicio, e.activa.inicio))} también hiciste ${L.textoSerie(ej.tipo, c.antes)}` : `Mejor serie: ${L.haceCuanto(u.sesion.inicio, e.activa.inicio)} ${L.textoSerie(ej.tipo, c.antes)}, hoy ${L.textoSerie(ej.tipo, c.hoy)}`}</small></div></div>`;
 }
 
 const pendientes = (a) => a.ejercicios.some((x) => x.series.some((s) => !s.hecha));
