@@ -9,7 +9,7 @@ const CLAVE = 'hierro';
 const $ = (id) => document.getElementById(id);
 const vista = $('vista'), dialogo = $('dialogo');
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
-const ui = { medida: 'peso', todo: false, tecla: null, editando: null, busca: '', grupo: null, pest: 'tecnica', mes: 0, barras: 'kilos', rango: 7, cambios: null };
+const ui = { medida: 'peso', todo: false, tecla: null, editando: null, busca: '', grupo: null, pest: 'tecnica', mes: 0, barras: 'series', rango: 7, cambios: null, hoy: [], foco: null, sel: null };
 
 /* ---------- Guardado ---------- */
 let bloqueado = false;
@@ -58,11 +58,17 @@ function moverDibujos() {
   for (const s of vista.querySelectorAll('[data-anima]')) ojo.observe(s);
   parar = () => { ojo.disconnect(); for (const p of activos.values()) p(); };
 }
+// La barra de arriba del móvil se tiñe del color de la pantalla.
+const tinte = () => { document.querySelector('meta[name="theme-color"]').content = vista.querySelector('[data-tinte]')?.dataset.tinte ?? '#0c1a20'; };
+const enPortada = (ruta) => ruta === '' && e.activa && !L.sinEstrenar(e.activa);
+const guardarCarriles = () => [...vista.querySelectorAll('.carril')].map((x) => x.scrollLeft);
+const ponerCarriles = (l) => vista.querySelectorAll('.carril').forEach((x, i) => { x.scrollLeft = l[i] || 0; });
 function pintar() {
   // Lo que diga Ajustes; si no ha elegido, lo que diga el móvil.
   ui.mueve = e.ajustes.mover ?? !quieto.matches;
   const [ruta, id] = partes(), ahora = Date.now();
   if (ruta !== 'entreno') ui.tecla = null;
+  else if (e.activa) ui.foco = V.focoDe(e.activa, ui);
   if (ruta !== 'fin') ui.cambios = null;
   if (ruta !== 'rutina') ui.editando = null;
   const v = {
@@ -75,19 +81,21 @@ function pintar() {
   if (!v) return cambiarPor('');
   const clave = `${ruta}/${id ?? ''}`, misma = clave === rutaAnterior;
   const foco = misma && document.activeElement?.id;
-  const carriles = misma ? [...vista.querySelectorAll('.carril')].map((x) => x.scrollLeft) : [];
+  const carriles = misma ? guardarCarriles() : [];
   vista.innerHTML = v;
-  vista.querySelectorAll('.carril').forEach((x, i) => { x.scrollLeft = carriles[i] || 0; });
+  ponerCarriles(carriles);
+  if (ruta === 'entreno') centrarBurbuja();
+  tinte();
   moverDibujos();
-  $('menu').innerHTML = V.menu(ruta, e);
-  document.body.classList.toggle('sin-menu', !['', 'rutinas', 'progreso', 'ejercicios'].includes(ruta));
-  $('mini').hidden = !e.activa || ruta === 'entreno' || ruta === 'fin';
+  $('menu').innerHTML = V.menu(ruta);
+  document.body.classList.toggle('sin-menu', ['entreno', 'fin'].includes(ruta));
+  $('mini').hidden = !e.activa || ruta === 'entreno' || ruta === 'fin' || enPortada(ruta);
   if (!$('mini').hidden) $('mini').innerHTML = V.miniEntreno(e, ahora);
   pintarTeclado();
   latir();
   if (foco && foco !== 'vista') $(foco)?.focus({ preventScroll: true });
   if (!misma) {
-    scrollTo(0, alturas.get(clave) ?? 0);
+    if (ruta === 'entreno') encajar(); else scrollTo(0, alturas.get(clave) ?? 0);
     if (rutaAnterior !== null) vista.focus({ preventScroll: true });
   }
   rutaAnterior = clave;
@@ -125,7 +133,7 @@ const esperar = (contenido, leer = (v) => v) => new Promise((ok) => {
   dialogo.addEventListener('close', () => { if (!dialogo.open) fin(dialogo.returnValue); }, { signal: dejar.signal });
 });
 const preguntar = (o) => esperar(V.pregunta(o));
-const confirmar = async (titulo, texto, sí, no = 'Cancelar') => (await preguntar({ titulo, texto, botones: [{ texto: sí, valor: 'si', clase: 'peligro' }, { texto: no, valor: '', clase: 'principal' }] })) === 'si';
+const confirmar = async (titulo, texto, sí, no = 'Cancelar') => (await preguntar({ titulo, texto, botones: [{ texto: sí, valor: 'si', clase: 'peligro' }, { texto: no, valor: '', clase: 'crema' }] })) === 'si';
 const elegirEjercicio = (fn, grupos = []) => { alEscoger = fn; filtro = [...grupos]; abrir(V.elegir(e, filtro)); };
 const refrescarLista = () => { $('resultados').innerHTML = V.resultados(e, $('busca').value, filtro); };
 dialogo.addEventListener('click', (ev) => { if (ev.target === dialogo) dialogo.close(); });
@@ -181,17 +189,45 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- Entreno ---------- */
 const cambio = () => { guardar(); pintar(); };
 const tipoDe = (x) => L.buscarEjercicio(e, x.ej).tipo;
-const aLaVista = (el, block = 'start') => el?.scrollIntoView({ block, behavior: quieto.matches ? 'auto' : 'smooth' });
-// Repinta solo un ejercicio: más rápido y sin saltos.
-function pintarBloque(i) {
-  const nuevo = document.createElement('template');
-  nuevo.innerHTML = V.entreno({ ...e }, ui, Date.now());
-  $('ej-' + i)?.replaceWith(nuevo.content.getElementById('ej-' + i));
-  $('cifras').innerHTML = V.cifrasEntreno(e, Date.now());
-  $('anadir-ej').replaceWith(nuevo.content.getElementById('anadir-ej'));
-  vista.querySelector('.fija .barra').replaceWith(nuevo.content.querySelector('.fija .barra'));
+// Repinta el entreno sin moverlo de sitio.
+function pintarEntreno() {
+  const carriles = guardarCarriles();
+  ui.foco = V.focoDe(e.activa, ui);
+  vista.innerHTML = V.entreno(e, ui, Date.now());
+  ponerCarriles(carriles);
+  tinte();
   moverDibujos();
 }
+// Deja a la vista el ejercicio en el que está, en la fila de arriba.
+function centrarBurbuja() {
+  const b = vista.querySelector('.burbujas [aria-current]');
+  if (b) b.parentNode.scrollLeft = b.offsetLeft - (b.parentNode.clientWidth - b.offsetWidth) / 2;
+}
+const verEjercicio = (i) => { ui.foco = i; ui.sel = null; ui.tecla = null; pintarTeclado(); pintarEntreno(); centrarBurbuja(); encajar(); };
+// Baja lo justo para que se vea entero el botón de serie hecha.
+const encajar = () => { const b = $('hecha'); scrollTo(0, 0); if (b) scrollTo(0, Math.max(0, Math.min(150, b.getBoundingClientRect().bottom - innerHeight + $('pie').offsetHeight + 14))); };
+// Al cambiar un número solo se tocan los números: así se puede dejar pulsado + o −.
+function pintarNumeros() {
+  const x = e.activa.ejercicios[ui.foco], j = V.serieDe(x, ui);
+  for (const c of ['kg', 'reps']) if ($('v-' + c)) $('v-' + c).textContent = V.numero(x.series[j][c] ?? sugerida(x, j)[c]);
+  $('fichas').innerHTML = V.fichas(e, ui.foco, ui);
+}
+// Chispas de colores al acabar una serie o batir un récord. No tapan ni paran nada.
+function chispas(el, colores, n = 14, lejos = 90) {
+  if (quieto.matches || !el?.animate) return;
+  const r = el.getBoundingClientRect(), caja = document.createElement('div');
+  caja.className = 'chispas';
+  caja.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px`;
+  document.body.append(caja);
+  for (let k = 0; k < n; k++) {
+    const p = document.createElement('i'), a = (k / n) * Math.PI * 2 + Math.random() * 0.4, d = lejos * (0.6 + Math.random() * 0.7);
+    p.style.background = colores[k % colores.length];
+    caja.append(p);
+    p.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d * 1.5}px,${Math.sin(a) * d}px) rotate(${200 * (k % 2 ? 1 : -1)}deg) scale(.4)`, opacity: 0 }], { duration: 650 + Math.random() * 350, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'forwards' });
+  }
+  setTimeout(() => caja.remove(), 1100);
+}
+const TODOS = Object.keys(GRUPOS).map(V.colorDe);
 function pintarTeclado() {
   const t = $('teclado');
   if (ui.tecla) t.innerHTML = V.teclado(e, ui);
@@ -201,19 +237,18 @@ function pintarTeclado() {
 const sugerida = (x, j) => L.sugerencia(tipoDe(x), x, j, V.ultimasDe(e, x));
 
 function abrirTecla(i, j, campo) {
-  const antes = ui.tecla;
   ui.tecla = { i, j, campo, buf: null };
-  if (antes && antes.i !== i) pintarBloque(antes.i);
-  pintarBloque(i);
+  ui.foco = i;
+  ui.sel = j;
+  pintarEntreno();
   pintarTeclado();
-  const c = $(`c-${i}-${j}-${campo}`), r = c.getBoundingClientRect();
-  if (r.bottom > innerHeight - $('pie').offsetHeight - 12 || r.top < 80) aLaVista(c, 'center');
+  const hueco = innerHeight - $('pie').offsetHeight - 8, c = $('v-' + campo).closest('.mandos').getBoundingClientRect();
+  if (c.bottom > hueco || c.top < 60) scrollBy(0, c.bottom - hueco);
 }
 function cerrarTecla() {
-  const i = ui.tecla?.i;
   ui.tecla = null;
   pintarTeclado();
-  if (i != null) pintarBloque(i);
+  pintarEntreno();
 }
 function poner(valor, buf = null) {
   const { i, j, campo } = ui.tecla, s = e.activa.ejercicios[i].series[j];
@@ -221,8 +256,14 @@ function poner(valor, buf = null) {
   if (valor == null) s.hecha = false;
   ui.tecla.buf = buf;
   guardar();
-  pintarBloque(i);
-  if (buf) $(`c-${i}-${j}-${campo}`).textContent = buf;
+  pintarNumeros();
+  if (buf) $('v-' + campo).textContent = buf;
+}
+// Un toque de + o −: lo que toque según sea barra, mancuerna, máquina...
+function sumar(x, j, campo, sig) {
+  const t = TIPOS[tipoDe(x)], act = x.series[j][campo] ?? sugerida(x, j)[campo];
+  if (campo === 'reps') return Math.min(999, Math.max(1, (act || 0) + sig));
+  return act == null ? t.inicio : Math.min(2000, Math.max(0, Math.round((act + sig * t.paso) * 100) / 100));
 }
 function teclear(v) {
   const { i, j, campo, buf } = ui.tecla, x = e.activa.ejercicios[i], s = x.series[j], sug = sugerida(x, j);
@@ -232,11 +273,7 @@ function teclear(v) {
     return marcar(i, j);
   }
   if (v === 'discos') { const kg = s.kg ?? sug.kg; return kg ? abrir(V.discos(kg, e.ajustes.barra)) : avisar('Pon primero el peso'); }
-  if (v === 'mas' || v === 'menos') {
-    const t = TIPOS[tipoDe(x)], sig = v === 'mas' ? 1 : -1, act = s[campo] ?? sug[campo];
-    if (campo === 'reps') return poner(Math.min(999, Math.max(1, (act || 0) + sig)));
-    return poner(act == null ? t.inicio : Math.min(2000, Math.max(0, Math.round((act + sig * t.paso) * 100) / 100)));
-  }
+  if (v === 'mas' || v === 'menos') return poner(sumar(x, j, campo, v === 'mas' ? 1 : -1));
   const base = v === 'borrar' ? (buf ?? L.num(s[campo] ?? sug[campo]).replace('.', '')).slice(0, -1) : (buf ?? '') + v;
   if (!(campo === 'kg' ? /^\d{0,4}(,\d{0,2})?$/ : /^\d{0,3}$/).test(base)) return;
   const n = L.leerNumero(base);
@@ -244,7 +281,7 @@ function teclear(v) {
 }
 function marcar(i, j) {
   const a = e.activa, x = a.ejercicios[i], s = x.series[j];
-  if (s.hecha) { s.hecha = false; guardar(); return pintarBloque(i); }
+  if (s.hecha) { s.hecha = false; ui.sel = j; guardar(); return pintarEntreno(); }
   const sug = sugerida(x, j), kg = s.kg ?? sug.kg, reps = s.reps ?? sug.reps;
   if (kg == null) { abrirTecla(i, j, 'kg'); return avisar('¿Con cuánto peso?'); }
   Object.assign(s, { kg, reps, hecha: true });
@@ -258,11 +295,13 @@ function marcar(i, j) {
   if (!quedan && e.ajustes.auto) a.descanso = null;
   guardar();
   ui.tecla = null;
+  ui.sel = null;
   pintarTeclado();
   latir();
-  pintarBloque(i);
+  const boton = $('hecha');
+  chispas(boton, record ? TODOS : [V.colorDe(L.buscarEjercicio(e, x.ej).grupo), '#fff4dc'], record ? 36 : 14, record ? 170 : 80);
+  pintarEntreno();
   if (record) avisar(`Récord: ${L.textoSerie(tipo, s)}`, 3200, 'oro');
-  if (x.series.every((y) => y.hecha)) { const k = a.ejercicios.findIndex((y, n) => n > i && y.series.some((z) => !z.hecha)); if (k >= 0) setTimeout(() => aLaVista($('ej-' + k)), 350); else if (a.grupos && !quedan) setTimeout(() => aLaVista($('anadir-ej'), 'center'), 350); }
 }
 // Marca de golpe la escalera que toca, para no andar con el móvil entre tramo y tramo.
 function escaleraHecha(i) {
@@ -292,7 +331,7 @@ async function terminar() {
   const faltan = a.ejercicios.reduce((t, x) => t + x.series.filter((s) => !s.hecha).length, 0);
   if (faltan && !a.editaDe) {
     const r = await preguntar({ titulo: '¿Terminar ya?', texto: `${faltan === 1 ? 'Queda 1 serie' : `Quedan ${faltan} series`} sin hacer. Se guarda lo que has hecho.`,
-      botones: [{ texto: 'Terminar y guardar', valor: 'si', clase: 'principal' }, { texto: 'Seguir entrenando', valor: '', clase: '' }] });
+      botones: [{ texto: 'Terminar y guardar', valor: 'si', clase: 'crema' }, { texto: 'Seguir entrenando', valor: '', clase: '' }] });
     if (r !== 'si') return;
   }
   const { id, editaDe } = a, rut = e.rutinas.find((r) => r.id === a.rutinaId);
@@ -302,6 +341,7 @@ async function terminar() {
   if (editaDe) { avisar('Cambios guardados'); return cambiarPor(e.sesiones.some((s) => s.id === id) ? 'sesion/' + id : 'progreso/historial'); }
   ui.cambios = rut && firma(hoy) !== firma(rut.ejercicios) ? { id: rut.id, nombre: rut.nombre, ejercicios: hoy } : null;
   cambiarPor('fin/' + id);
+  setTimeout(() => chispas(vista.querySelector('.festejo h1'), TODOS, 48, 240), 250);
 }
 async function descartar() {
   const a = e.activa;
@@ -320,7 +360,7 @@ async function menuEjercicio(i) {
     { v: 'quitar', t: 'Quitar del entreno', icono: 'quitar', clase: 'peligro' }]));
   if (v === 'como') { ui.pest = 'tecnica'; ir('ejercicio/' + encodeURIComponent(x.ej)); }
   if (v === 'nota') await editarNota(x.ej);
-  if (v === 'subir' || v === 'bajar') { moverEn(a.ejercicios, i, v === 'subir' ? -1 : 1); cambio(); }
+  if (v === 'subir' || v === 'bajar') { moverEn(a.ejercicios, i, v === 'subir' ? -1 : 1); ui.foco = i + (v === 'subir' ? -1 : 1); cambio(); }
   if (v === 'calentar') {
     const kg = L.efectivas(x.series).map((s, k) => s.kg ?? L.sugerencia(ej.tipo, { ...x, series: L.efectivas(x.series) }, k, V.ultimasDe(e, x)).kg)[0];
     const l = L.calentamiento(ej.tipo, kg, e.ajustes.barra);
@@ -332,13 +372,17 @@ async function menuEjercicio(i) {
   if (v === 'quitar') {
     if (x.series.some((s) => s.hecha) && !await confirmar(`¿Quitar ${ej.nombre}?`, 'Se borran sus series de este entreno.', 'Quitar', 'Dejarlo')) return;
     a.ejercicios.splice(i, 1);
+    ui.foco = ui.sel = null;
     cambio();
   }
   if (v === 'cambiar') elegirEjercicio((id) => {
     const nuevo = L.nuevoEnActiva({ ej: id, series: Math.max(1, L.cuentan(x.series.filter((s) => !s.hecha))), min: x.min, max: x.max, desc: x.desc, esc: x.esc });
     // Lo ya hecho se conserva con su nombre; el nuevo ocupa las series que faltaban.
     x.series = x.series.filter((s) => s.hecha);
-    a.ejercicios.splice(x.series.length ? i + 1 : i, x.series.length ? 0 : 1, nuevo);
+    const donde = x.series.length ? i + 1 : i;
+    a.ejercicios.splice(donde, x.series.length ? 0 : 1, nuevo);
+    ui.foco = donde;
+    ui.sel = null;
     cambio();
   });
 }
@@ -363,7 +407,7 @@ async function importar(archivo) {
   let nuevo;
   try { nuevo = L.sanear(JSON.parse(await archivo.text())); } catch (err) { return avisar(err instanceof SyntaxError ? 'Ese archivo no es una copia de la app.' : err.message, 5000); }
   const r = await preguntar({ titulo: '¿Usar esta copia?', texto: `Tiene ${nuevo.sesiones.length} entrenos. Sustituye a los ${e.sesiones.length} que hay ahora en el móvil.`,
-    botones: [{ texto: 'Usar la copia', valor: 'si', clase: 'principal' }, { texto: 'Cancelar', valor: '', clase: '' }] });
+    botones: [{ texto: 'Usar la copia', valor: 'si', clase: 'crema' }, { texto: 'Cancelar', valor: '', clase: '' }] });
   if (r !== 'si') return;
   e = nuevo;
   bloqueado = false;
@@ -380,29 +424,33 @@ const empezar = (activa) => {
   // Uno abierto sin ninguna serie hecha no es un entreno: se cambia por el nuevo.
   if (e.activa && !L.sinEstrenar(e.activa)) { avisar('Ya tienes un entreno abierto'); return ir('entreno'); }
   e.activa = activa;
-  ui.tecla = null;
+  ui.tecla = ui.foco = ui.sel = null;
+  ui.hoy = [];
   guardar();
   alturas.delete('entreno/');
   ir('entreno');
   navigator.storage?.persist?.().catch(() => {});
 };
-const musculosElegidos = () => [...dialogo.querySelectorAll('.musculos [aria-pressed="true"]')].map((b) => b.dataset.v);
-const anadirHoy = () => elegirEjercicio((id) => { e.activa.ejercicios.push(L.nuevoEnActiva(L.comoUltima(e, id))); cambio(); aLaVista($('ej-' + (e.activa.ejercicios.length - 1))); }, e.activa.grupos);
+const musculosElegidos = () => [...(dialogo.open ? dialogo : vista).querySelectorAll('.muro [aria-pressed="true"]')].map((b) => b.dataset.v);
+const anadirHoy = () => elegirEjercicio((id) => { e.activa.ejercicios.push(L.nuevoEnActiva(L.comoUltima(e, id))); guardar(); verEjercicio(e.activa.ejercicios.length - 1); }, e.activa.grupos);
 
 const acciones = {
   volver,
   empezar: (d) => empezar(L.nuevaActiva(e.rutinas.find((r) => r.id === d.id), Date.now())),
-  // El botón del centro: seguir lo que haya a medias o elegir qué toca hoy.
-  central: () => (e.activa && !L.sinEstrenar(e.activa) ? ir('entreno') : abrir(V.queEntrenas(e, Date.now(), e.activa?.grupos ?? []))),
-  musculo: (d, b) => { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); $('que-si').textContent = V.textoQue(musculosElegidos(), $('que-si').dataset.a === 'cambiar-hoy'); },
+  musculo: (d, b) => {
+    b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+    const g = musculosElegidos(), boton = (dialogo.open ? dialogo : vista).querySelector('#que-si');
+    if (!dialogo.open) ui.hoy = g;
+    navigator.vibrate?.(15);
+    boton.outerHTML = V.botonQue(g, dialogo.open);
+  },
   'empezar-hoy': () => {
     const g = musculosElegidos();
-    dialogo.close();
     // La lista se abre ya en la pantalla del entreno: al cambiar de pantalla se cierran las ventanas.
     addEventListener('hashchange', anadirHoy, { once: true });
     empezar(L.nuevaLibre(g, Date.now()));
   },
-  'que-hoy': () => abrir(V.queEntrenas(e, Date.now(), e.activa.grupos, true)),
+  'que-hoy': () => abrir(V.queEntrenas(e, Date.now(), e.activa.grupos)),
   'cambiar-hoy': () => { const g = musculosElegidos(); dialogo.close(); Object.assign(e.activa, { grupos: g, nombre: L.nombreDe(g) }); cambio(); },
   'hacer-rutina': (d) => {
     const s = e.sesiones.find((x) => x.id === d.id), id = 'r' + Date.now();
@@ -410,6 +458,16 @@ const acciones = {
     s.rutinaId = id;
     cambio();
     avisar('Guardada en Rutinas');
+  },
+  foco: (d) => verEjercicio(+d.i),
+  'ver-serie': (d) => { ui.sel = +d.j; ui.tecla = null; pintarTeclado(); pintarEntreno(); },
+  'cerrar-serie': () => { ui.sel = null; ui.tecla = null; pintarTeclado(); pintarEntreno(); },
+  paso: (d) => {
+    const x = e.activa.ejercicios[ui.foco], j = V.serieDe(x, ui);
+    if (ui.tecla) ui.tecla.buf = null;
+    x.series[j][d.campo] = sumar(x, j, d.campo, +d.s);
+    guardar();
+    pintarNumeros();
   },
   celda: (d) => abrirTecla(+d.i, +d.j, d.campo),
   tecla: (d) => teclear(d.v),
@@ -422,7 +480,7 @@ const acciones = {
       { v: 'D', t: 'Descendente', sub: 'Bajas el peso y sigues sin descansar', letra: 'D', activa: s.t === 'D' }, { v: 'F', t: 'Al fallo', sub: 'Hasta no poder hacer otra', letra: 'F', activa: s.t === 'F' },
       { v: 'borrar', t: 'Borrar serie', icono: 'quitar', clase: 'peligro' }]));
     if (!v) return;
-    if (v === 'borrar') { x.series.splice(+d.j, 1); if (s.t === 'E' && x.series[+d.j]?.t === 'e') x.series[+d.j].t = 'E'; } else s.t = v;
+    if (v === 'borrar') { x.series.splice(+d.j, 1); if (s.t === 'E' && x.series[+d.j]?.t === 'e') x.series[+d.j].t = 'E'; ui.sel = null; } else s.t = v;
     ui.tecla = null;
     cambio();
   },
@@ -457,7 +515,7 @@ const acciones = {
     const x = e.activa.ejercicios[+d.i], r = await pedirEscalera({ ...x, veces: Math.max(1, L.cuentan(x.series.filter(L.esTramo))) });
     if (!r) return;
     if (r === 'quitar') L.quitarEscalera(x); else L.ponerEscalera(x, r.esc, r.veces);
-    ui.tecla = null;
+    ui.tecla = ui.sel = null;
     cambio();
   },
   'escalera-hecha': (d) => escaleraHecha(+d.i),
@@ -470,7 +528,7 @@ const acciones = {
   'rej-uni': (d) => { const x = rutinaAbierta().ejercicios[+d.i]; x.ej = L.cambiarLado(x.ej); cambio(); },
   'mas-descanso': (d) => { const t = e.activa.descanso; if (!t) return; t.fin += +d.s * 1000; t.total = Math.max(t.total, t.fin - Date.now()); guardar(); latir(); },
   saltar: () => { e.activa.descanso = null; guardar(); latir(); },
-  'otra-serie': (d) => { const x = e.activa.ejercicios[+d.i]; if (x.series.length < 60) L.anadirSerie(x); guardar(); pintarBloque(+d.i); },
+  'otra-serie': (d) => { const x = e.activa.ejercicios[+d.i]; if (x.series.length < 60) L.anadirSerie(x); ui.sel = null; guardar(); pintarEntreno(); },
   'anadir-activa': anadirHoy,
   terminar, descartar,
   'guardar-cambios': () => { const r = e.rutinas.find((x) => x.id === ui.cambios.id); if (r) r.ejercicios = ui.cambios.ejercicios; ui.cambios = null; cambio(); avisar('Rutina actualizada'); },
@@ -481,7 +539,7 @@ const acciones = {
   'usar-programa': async (d) => {
     const p = PROGRAMAS.find((x) => x.id === d.id);
     const r = await preguntar({ titulo: `¿Usar «${p.nombre}»?`, texto: 'Cambia el orden de tus entrenos y añade las rutinas que falten. Las que ya tienes no se tocan.',
-      botones: [{ texto: 'Usar', valor: 'si', clase: 'principal' }, { texto: 'Cancelar', valor: '', clase: '' }] });
+      botones: [{ texto: 'Usar', valor: 'si', clase: 'crema' }, { texto: 'Cancelar', valor: '', clase: '' }] });
     if (r !== 'si') return;
     for (const x of p.rutinas) if (p.orden.includes(x.id) && !e.rutinas.some((y) => y.id === x.id)) e.rutinas.push(structuredClone(x));
     e.rotacion = [...p.orden];
@@ -514,6 +572,8 @@ const acciones = {
   corregir: (d) => {
     if (e.activa) return avisar('Termina antes el entreno que tienes abierto');
     e.activa = L.editarSesion(e.sesiones.find((x) => x.id === d.id));
+    ui.foco = 0;
+    ui.sel = null;
     guardar();
     cambiarPor('entreno');
   },
@@ -601,11 +661,11 @@ const soltar = () => { clearTimeout(espera); clearInterval(ritmo); };
 document.addEventListener('pointerdown', (ev) => {
   repetido = false;
   soltar();
-  const b = ev.target.closest('[data-v="mas"],[data-v="menos"],[data-a="numero"]');
+  const b = ev.target.closest('[data-v="mas"],[data-v="menos"],[data-a="numero"],[data-a="paso"]');
   if (b) espera = setTimeout(() => { ritmo = setInterval(() => { repetido = true; if (b.isConnected) acciones[b.dataset.a](b.dataset); else soltar(); }, 110); }, 400);
 });
 for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, soltar);
-document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('#teclado,.numero')) ev.preventDefault(); });
+document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('#teclado,.numero,.mandos')) ev.preventDefault(); });
 
 /* ---------- Campos y teclado físico ---------- */
 document.addEventListener('focusin', (ev) => { if (ev.target.matches('.numero input, .objetivo input')) ev.target.select(); });

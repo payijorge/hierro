@@ -324,6 +324,19 @@ export function seriesGrupo(estado, sesiones) {
   return r;
 }
 
+// Qué músculos se han trabajado, del que más series lleva al que menos. De aquí salen los colores.
+export function gruposHechos(estado, ejercicios) {
+  const g = {};
+  for (const x of ejercicios) { const k = buscarEjercicio(estado, x.ej).grupo; g[k] = (g[k] ?? 0) + (Array.isArray(x.series) ? cuentan(x.series) : x.series); }
+  return Object.keys(g).sort((a, b) => g[b] - g[a]);
+}
+// La última vez que se hizo cada músculo.
+export function ultimaDeGrupo(estado) {
+  const u = {};
+  for (const s of estado.sesiones) for (const g of gruposHechos(estado, s.ejercicios)) u[g] = Math.max(u[g] ?? 0, s.inicio);
+  return u;
+}
+
 /* ---------- Racha, experiencia y logros ---------- */
 export function racha(estado, ahora) {
   const min = Math.min(3, estado.ajustes.meta);
@@ -375,7 +388,9 @@ export function linea(estado, ejId, medida) {
 export function porSemanas(estado, ahora, n, medida) {
   return Array.from({ length: n }, (_, i) => {
     const t = sumarDias(inicioSemana(ahora), -7 * (n - 1 - i));
-    return { t, v: totales(estado, sesionesDeSemana(estado, t))[medida] };
+    const ses = sesionesDeSemana(estado, t), g = {};
+    for (const s of ses) for (const x of s.ejercicios) { const k = buscarEjercicio(estado, x.ej).grupo; g[k] = (g[k] ?? 0) + cuentan(x.series); }
+    return { t, v: totales(estado, ses)[medida], g };
   });
 }
 
