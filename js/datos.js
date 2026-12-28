@@ -1,4 +1,4 @@
-// Catálogo: ejercicios (con técnica), músculos, rutinas y programas.
+// Catálogo: ejercicios (con técnica), músculos, rangos y logros.
 
 // paso: lo que sube o baja cada toque. ayuda: cómo se cuenta el peso.
 export const TIPOS = {
@@ -118,49 +118,12 @@ export const EJERCICIOS = Object.entries(TABLA).flatMap(([grupo, filas]) => fila
   return { id, nombre, grupo, tipo, desc: +desc, p: p.split(','), s: s ? s.split(',') : [], tec: tec.split(';'), evita };
 }));
 
-const rutina = (id, nombre, lema, filas) => ({
-  id, nombre, lema,
-  ejercicios: filas.map(([ej, series, min, max]) => ({ ej, series, min, max, desc: EJERCICIOS.find((e) => e.id === ej).desc })),
-});
-
-export const RUTINAS = [
-  rutina('pecho-a', 'Pecho A', 'Press pesado y tríceps', [
-    ['press-banca', 4, 6, 10], ['press-inclinado-mancuernas', 3, 8, 12], ['cruce-poleas', 3, 10, 15], ['triceps-polea', 3, 10, 15], ['triceps-cabeza', 3, 10, 15]]),
-  rutina('espalda-a', 'Espalda A', 'Anchura y bíceps', [
-    ['jalon-pecho', 4, 8, 12], ['remo-barra', 3, 6, 10], ['remo-polea', 3, 8, 12], ['curl-barra', 3, 8, 12], ['curl-martillo', 3, 10, 15]]),
-  rutina('hombro', 'Hombro', 'Hombro completo y abdomen', [
-    ['press-hombro-mancuernas', 4, 8, 12], ['elevaciones-laterales', 4, 12, 15], ['contractora-inversa', 3, 12, 15], ['encogimientos', 3, 10, 15], ['crunch-polea', 3, 12, 15]]),
-  rutina('pecho-b', 'Pecho B', 'Pecho alto y tríceps', [
-    ['press-inclinado-barra', 4, 6, 10], ['press-pecho-maquina', 3, 8, 12], ['contractora', 3, 10, 15], ['press-frances', 3, 8, 12], ['triceps-polea', 3, 10, 15]]),
-  rutina('espalda-b', 'Espalda B', 'Grosor y bíceps', [
-    ['remo-mancuerna', 4, 8, 12], ['jalon-cerrado', 3, 8, 12], ['pullover-polea', 3, 10, 15], ['curl-inclinado', 3, 8, 12], ['curl-predicador', 3, 10, 15]]),
-  rutina('pierna', 'Pierna', 'Cuádriceps, femoral y glúteo', [
-    ['prensa', 4, 8, 12], ['peso-muerto-rumano', 3, 8, 12], ['extension-cuadriceps', 3, 10, 15], ['curl-femoral', 3, 10, 15], ['gemelo', 3, 10, 15]]),
-];
-
-// Ocho entrenos: una semana con 2 de pecho y otra con 2 de espalda.
-export const ROTACION = ['pecho-a', 'espalda-a', 'hombro', 'pecho-b', 'espalda-b', 'pecho-a', 'hombro', 'espalda-a'];
-
-export const PROGRAMAS = [
-  { id: 'reparto', nombre: 'Tu reparto', dias: '4 a 5 días', texto: 'Pecho, espalda y hombro. Una semana repites pecho y la siguiente espalda.', rutinas: RUTINAS, orden: ROTACION },
-  { id: 'reparto-pierna', nombre: 'Tu reparto con pierna', dias: '5 días', texto: 'El mismo reparto con un día de pierna en cada vuelta. Gasta más y ayuda a perder grasa.', rutinas: RUTINAS, orden: ['pecho-a', 'espalda-a', 'pierna', 'hombro', 'pecho-b', 'espalda-b', 'pierna', 'hombro'] },
-  {
-    id: 'ppl', nombre: 'Empuje, tirón y pierna', dias: '3 a 6 días', texto: 'El clásico: un día empujas, otro tiras y otro haces pierna.', orden: ['empuje', 'tiron', 'pierna-ppl'],
-    rutinas: [
-      rutina('empuje', 'Empuje', 'Pecho, hombro y tríceps', [['press-banca', 4, 6, 10], ['press-hombro-mancuernas', 3, 8, 12], ['press-inclinado-mancuernas', 3, 8, 12], ['elevaciones-laterales', 4, 12, 15], ['triceps-polea', 3, 10, 15]]),
-      rutina('tiron', 'Tirón', 'Espalda, hombro posterior y bíceps', [['jalon-pecho', 4, 8, 12], ['remo-barra', 3, 6, 10], ['remo-polea', 3, 8, 12], ['face-pull', 3, 12, 15], ['curl-mancuernas', 3, 8, 12]]),
-      rutina('pierna-ppl', 'Pierna completa', 'Cuádriceps, femoral y gemelo', [['sentadilla', 4, 6, 10], ['peso-muerto-rumano', 3, 8, 12], ['prensa', 3, 10, 15], ['curl-femoral', 3, 10, 15], ['gemelo', 4, 10, 15]]),
-    ],
-  },
-  {
-    id: 'torso-pierna', nombre: 'Torso y pierna', dias: '4 días', texto: 'Cada músculo dos veces por semana, con días más equilibrados.', orden: ['torso', 'pierna-tp', 'torso-2', 'pierna-tp'],
-    rutinas: [
-      rutina('torso', 'Torso A', 'Press y remo pesados', [['press-banca', 4, 6, 10], ['remo-barra', 4, 6, 10], ['press-hombro-mancuernas', 3, 8, 12], ['jalon-pecho', 3, 8, 12], ['curl-mancuernas', 2, 10, 15], ['triceps-polea', 2, 10, 15]]),
-      rutina('pierna-tp', 'Pierna y abdomen', 'Pierna completa', [['prensa', 4, 8, 12], ['peso-muerto-rumano', 3, 8, 12], ['zancadas', 3, 8, 12], ['curl-femoral', 3, 10, 15], ['crunch-polea', 3, 12, 15]]),
-      rutina('torso-2', 'Torso B', 'Más repeticiones', [['press-inclinado-mancuernas', 4, 8, 12], ['remo-polea', 4, 8, 12], ['elevaciones-laterales', 4, 12, 15], ['jalon-cerrado', 3, 10, 12], ['curl-martillo', 2, 10, 15], ['triceps-cabeza', 2, 10, 15]]),
-    ],
-  },
-];
+// Las rutinas que la app traía hechas. Jorge no las quiere (29/12/2026): se quitan al abrir la app o al recuperar una copia vieja.
+// Solo si conservan su nombre: con otro nombre es que se la quedó como suya. Los entrenos hechos con ellas no se tocan.
+export const DE_FABRICA = {
+  'pecho-a': 'Pecho A', 'espalda-a': 'Espalda A', hombro: 'Hombro', 'pecho-b': 'Pecho B', 'espalda-b': 'Espalda B', pierna: 'Pierna',
+  empuje: 'Empuje', tiron: 'Tirón', 'pierna-ppl': 'Pierna completa', torso: 'Torso A', 'pierna-tp': 'Pierna y abdomen', 'torso-2': 'Torso B',
+};
 
 // Rangos: se suben con la experiencia que da cada entreno.
 export const RANGOS = [

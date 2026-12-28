@@ -1,5 +1,5 @@
 // Pantallas. Cada función recibe el estado y devuelve HTML; no cambia nada.
-import { TIPOS, GRUPOS, MUSCULOS, PROGRAMAS, RANGOS } from './datos.js';
+import { TIPOS, GRUPOS, MUSCULOS, RANGOS } from './datos.js';
 import * as L from './logica.js';
 import { cuerpo, ladoDe } from './cuerpo.js';
 import { figura, fase } from './figura.js';
@@ -238,27 +238,20 @@ export function fin(e, ui, id, ahora) {
     <section class="tarjeta subida">${emblema(c.rango, c.nivel, 72)}<div class="crece"><b>${sube ? `Subes al nivel ${c.nivel}` : `Nivel ${c.nivel}, ${c.rango.nombre}`}</b><i class="barra"><i class="crecebarra" style="--de:${sube ? 0 : Math.round((antes.tiene / antes.pide) * 100)}%;width:${Math.round((c.tiene / c.pide) * 100)}%"></i></i><small>+${gana} de experiencia</small></div></section>
     ${r.records.length > 0 && html`<section class="tarjeta"><h2>${plural(r.records.length, 'récord nuevo', 'récords nuevos')}</h2><ul class="records">${r.records.map((x) => html`<li>${mini(L.buscarEjercicio(e, x.id))}<span class="crece">${x.nombre}<small>antes ${L.textoSerie(x.tipo, x.antes)}</small></span><b>${L.textoSerie(x.tipo, x.serie)}</b></li>`)}</ul></section>`}
     ${ui.cambios && html`<section class="tarjeta"><h2>Has cambiado la rutina</h2><p class="nota">¿Quieres que ${ui.cambios.nombre} se quede como la has hecho hoy?</p><button class="boton" data-a="guardar-cambios">Guardar en la rutina</button></section>`}
-    <a class="boton principal" href="#/">Listo</a>${!s.rutinaId && html`<button class="boton" data-a="hacer-rutina" data-id="${s.id}">Guardar como rutina</button>`}${e.rotacion.includes(s.rutinaId) && sig && html`<p class="nota centro">El próximo día toca ${sig.nombre}.</p>`}</div>`;
+    <a class="boton principal" href="#/">Listo</a>${!e.rutinas.some((x) => x.id === s.rutinaId) && html`<button class="boton" data-a="hacer-rutina" data-id="${s.id}">Guardar como rutina</button>`}${e.rotacion.includes(s.rutinaId) && sig && html`<p class="nota centro">El próximo día toca ${sig.nombre}.</p>`}</div>`;
 }
 
 /* ---------- Rutinas ---------- */
 export function rutinas(e) {
+  const cabecera = cab('Rutinas', html`<button class="redondo" data-a="nueva-rutina" aria-label="Nueva rutina">${IC.mas}</button>`, false);
+  if (!e.rutinas.length) return html`${cabecera}<div class="vacio"><p>No tienes ninguna rutina. Créala tú desde cero, con los ejercicios que quieras.</p><button class="boton principal" data-a="nueva-rutina">${IC.mas}Crear rutina</button><p class="nota">También puedes guardar un entreno como rutina al terminarlo.</p></div>`;
   const orden = e.rotacion.map((id) => e.rutinas.find((r) => r.id === id)).filter(Boolean), toca = L.rutinaQueToca(e);
-  return html`${cab('Rutinas', html`<button class="redondo" data-a="nueva-rutina" aria-label="Nueva rutina">${IC.mas}</button>`, false)}
-    <section class="tarjeta"><div class="titulo"><h2>Orden</h2><a href="#/orden" class="accion">Cambiar</a></div>
-      ${orden.length ? html`<ol class="orden">${orden.map((r) => html`<li>${mapa(L.seriesPorMusculo(e, r.ejercicios))}<small>${r.nombre}</small></li>`)}</ol>` : html`<p class="nota">Sin orden: eliges tú cada día.</p>`}
-      <p class="nota">Aquí se marca la siguiente, por si quieres seguirlo. Si te saltas una, te espera.</p></section>
+  return html`${cabecera}
     <section>${e.rutinas.map((r) => html`<article class="tarjeta rut"><a href="#/rutina/${r.id}">${mapa(L.seriesPorMusculo(e, r.ejercicios))}<div class="crece"><h2>${r.nombre}</h2><small>${r.lema || gruposDe(e, r.ejercicios).join(', ')}</small>
         <ul class="datos"><li><b>${r.ejercicios.length}</b> ${ejs(r)}</li><li><b>${L.duracionPrevista(r)}</b> min</li></ul></div>${r.id === toca && html`<span class="etiqueta">Toca</span>`}</a>
         <button class="boton" data-a="empezar" data-id="${r.id}">Empezar</button></article>`)}</section>
-    <section><div class="titulo"><h2>Programas</h2></div>${PROGRAMAS.map((p) => html`<a class="tarjeta enlace programa" href="#/programa/${p.id}"><div class="crece"><h3>${p.nombre}</h3><small>${p.dias}</small></div><div class="mapas">${[...new Set(p.orden)].slice(0, 3).map((id) => mapa(L.seriesPorMusculo(e, p.rutinas.find((r) => r.id === id).ejercicios), { ver: 'delante' }))}</div>${IC.sigue}</a>`)}</section>`;
-}
-export function programa(e, id) {
-  const p = PROGRAMAS.find((x) => x.id === id);
-  if (!p) return null;
-  return html`${cab(p.nombre)}<p class="entrada">${p.texto}</p><ul class="datos"><li><b>${p.dias}</b></li><li><b>${new Set(p.orden).size}</b> rutinas</li></ul>
-    <button class="boton principal" data-a="usar-programa" data-id="${id}">Usar este programa</button>
-    ${[...new Set(p.orden)].map((rid) => { const r = p.rutinas.find((x) => x.id === rid); return html`<section class="tarjeta"><div class="titulo"><div><h2>${r.nombre}</h2><small>${r.lema}</small></div></div><ul class="plan">${r.ejercicios.map((x) => filaPlan(e, x))}</ul></section>`; })}`;
+    ${e.rutinas.length > 1 && html`<section class="tarjeta"><div class="titulo"><h2>Orden</h2><a href="#/orden" class="accion">${orden.length ? 'Cambiar' : 'Poner'}</a></div>
+      ${orden.length ? html`<ol class="orden">${orden.map((r) => html`<li>${mapa(L.seriesPorMusculo(e, r.ejercicios))}<small>${r.nombre}</small></li>`)}</ol><p class="nota">Aquí se marca la siguiente, por si quieres seguirlo. Si te saltas una, te espera.</p>` : html`<p class="nota">Sin orden: eliges tú cada día.</p>`}</section>`}`;
 }
 const textoPlan = (x) => (x.esc ? `${plural(x.series, 'escalera', 'escaleras')} ${textoEsc(x.esc)}` : `${plural(x.series, 'serie', 'series')} de ${x.min} a ${x.max}`);
 const filaPlan = (e, x) => { const ej = L.buscarEjercicio(e, x.ej); return html`<li><a href="#/ejercicio/${encodeURIComponent(x.ej)}">${mini(ej)}<span class="crece">${ej.nombre}<small>${textoPlan(x)}</small></span></a></li>`; };
@@ -270,7 +263,7 @@ const mover = (que, i, n, nombre) => html`<span class="mover">
 export function orden(e) {
   const l = e.rotacion;
   return html`${cab('Orden de rutinas')}<p class="nota">Al llegar al final vuelve a empezar. Puedes repetir rutinas.</p>
-    <ol class="tarjeta edita">${l.map((id, i) => { const r = e.rutinas.find((x) => x.id === id); return html`<li><span class="pos">${i + 1}</span><span class="crece">${r.nombre}</span>${mover('orden', i, l.length, r.nombre)}</li>`; })}</ol>
+    ${l.length > 0 && html`<ol class="tarjeta edita">${l.map((id, i) => { const r = e.rutinas.find((x) => x.id === id); return html`<li><span class="pos">${i + 1}</span><span class="crece">${r.nombre}</span>${mover('orden', i, l.length, r.nombre)}</li>`; })}</ol>`}
     <section><div class="titulo"><h2>Añadir al final</h2></div><div class="carril">${e.rutinas.map((r) => html`<button class="carta" data-a="orden-anadir" data-id="${r.id}">${mapa(L.seriesPorMusculo(e, r.ejercicios))}<b>${r.nombre}</b></button>`)}</div></section>`;
 }
 export function rutina(e, ui, id) {
@@ -280,7 +273,8 @@ export function rutina(e, ui, id) {
     <div class="mapa-grande">${mapa(L.seriesPorMusculo(e, r.ejercicios), { etiqueta: 'Músculos que trabaja' })}</div>
     <ul class="datos centro"><li><b>${r.ejercicios.length}</b> ${ejs(r)}</li><li><b>${r.ejercicios.reduce((t, x) => t + x.series, 0)}</b> series</li><li><b>${L.duracionPrevista(r)}</b> min</li></ul>
     <button class="boton principal" data-a="empezar" data-id="${id}">Empezar</button>
-    <ul class="tarjeta plan">${r.ejercicios.map((x) => filaPlan(e, x))}</ul>${!r.ejercicios.length && html`<p class="vacio">Esta rutina está vacía. Pulsa Editar y añade ejercicios.</p>`}`;
+    <ul class="tarjeta plan">${r.ejercicios.map((x) => filaPlan(e, x))}</ul>${!r.ejercicios.length && html`<p class="vacio">Esta rutina está vacía. Pulsa Editar y añade ejercicios.</p>`}
+    <button class="texto peligro" data-a="borrar-rutina">Borrar rutina</button>`;
   const campo = (i, c, v, t) => html`<label>${t}<input type="text" inputmode="numeric" autocomplete="off" data-c="objetivo" data-i="${i}" data-campo="${c}" value="${v}"></label>`;
   return html`${cab('Editar rutina', html`<button class="boton mini-b principal" data-a="editar-rutina">Listo</button>`)}
     <label class="campo">Nombre<input id="r-nombre" type="text" maxlength="40" autocomplete="off" data-c="r-nombre" value="${r.nombre}"></label>

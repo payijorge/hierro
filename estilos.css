@@ -145,7 +145,6 @@ section > .titulo { padding: 0 2px; } section:has(> .titulo + .carril), section:
 /* Rutinas y ejercicios */
 .orden { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; } .orden li { flex: none; width: 62px; text-align: center; } .orden .cuerpo { width: 54px; margin: 0 auto 4px; } .orden small { font-size: 13px; line-height: 1.2; }
 .rut > a { position: relative; display: flex; align-items: center; gap: 16px; } .rut .cuerpo { width: 84px; flex: none; } .rut h2 { font: 800 25px/1.1 var(--cond); } .rut .datos { margin-top: 6px; } .etiqueta { align-self: start; padding: 3px 10px; border-radius: 8px; background: var(--tinte); color: var(--brasa2); font-size: 13px; font-weight: 700; }
-.programa { display: flex; align-items: center; gap: 12px; } .mapas { display: flex; gap: 3px; } .mapas .cuerpo { width: 26px; } .programa > .ic { width: 20px; color: var(--suave); }
 .entrada { font-size: 17px; margin: 0 0 12px; } .plan a { display: flex; align-items: center; gap: 14px; padding: 7px 0; } .tarjeta.plan { padding: 9px 14px; }
 .edita li { display: flex; align-items: center; gap: 12px; min-height: 52px; } .pos { width: 20px; color: var(--suave); } .edita.tarjeta { padding: 6px 8px 6px 16px; } .mover { display: flex; } .mover .redondo { color: var(--suave); }
 .objetivo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; } .objetivo label { font-size: 13px; color: var(--suave); } .edita-ej .mover { justify-content: flex-end; margin: 6px -8px -8px; }

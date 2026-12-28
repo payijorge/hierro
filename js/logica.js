@@ -1,5 +1,5 @@
 // Cálculos puros: sin pantalla ni almacenamiento. Se prueban con `node --test`.
-import { EJERCICIOS, RUTINAS, ROTACION, TIPOS, GRUPOS, MUSCULOS, RANGOS, LOGROS } from './datos.js';
+import { EJERCICIOS, DE_FABRICA, TIPOS, GRUPOS, MUSCULOS, RANGOS, LOGROS } from './datos.js';
 
 export const VERSION_DATOS = 2;
 const copia = (x) => JSON.parse(JSON.stringify(x));
@@ -7,7 +7,7 @@ const HORA = 3600000;
 
 export function estadoInicial() {
   return {
-    v: VERSION_DATOS, rutinas: copia(RUTINAS), rotacion: [...ROTACION], cola: [...ROTACION],
+    v: VERSION_DATOS, rutinas: [], rotacion: [], cola: [],
     propios: [], sesiones: [], activa: null, pesos: [], notas: {}, perfil: null, medidas: [],
     ajustes: { meta: 4, sonido: true, barra: 20, pesoMeta: null, mover: null, auto: false, cuenta: null }, ultimaCopia: null,
   };
@@ -503,8 +503,8 @@ const limpiarMedida = (m) => {
 export function sanear(d) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.rutinas) || !Array.isArray(d.sesiones)) throw new Error('Este archivo no es una copia de la app.');
   if (d.v > VERSION_DATOS) throw new Error('La copia es de una versión más nueva de la app.');
-  const rutinas = d.rutinas.filter((r) => r && texto(r.id)).map((r) => ({
-    id: texto(r.id), nombre: texto(r.nombre) || 'Rutina', lema: texto(r.lema) || (RUTINAS.find((x) => x.id === r.id)?.lema ?? ''),
+  const rutinas = d.rutinas.filter((r) => r && texto(r.id) && !(Object.hasOwn(DE_FABRICA, r.id) && DE_FABRICA[r.id] === texto(r.nombre))).map((r) => ({
+    id: texto(r.id), nombre: texto(r.nombre) || 'Rutina', lema: texto(r.lema),
     ejercicios: arr(r.ejercicios).map((e) => base(e, { series: entero(e?.series, 1, 20, 3) })).filter(Boolean),
   }));
   const ids = (x) => arr(x).filter((id) => rutinas.some((r) => r.id === id));

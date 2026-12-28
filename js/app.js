@@ -1,5 +1,5 @@
 // Estado, guardado, navegación y botones.
-import { TIPOS, GRUPOS, PROGRAMAS } from './datos.js';
+import { TIPOS, GRUPOS } from './datos.js';
 import * as L from './logica.js';
 import * as V from './vistas.js';
 import { animar } from './figura.js';
@@ -68,7 +68,7 @@ function pintar() {
   const v = {
     '': () => V.inicio(e, ui, ahora), entreno: () => e.activa && V.entreno(e, ui, ahora), fin: () => V.fin(e, ui, id, ahora),
     recuperacion: () => V.recuperacion(e, ahora), logros: () => V.logros(e, ahora), calorias: () => V.comoCalorias(e, ahora),
-    rutinas: () => V.rutinas(e), rutina: () => V.rutina(e, ui, id), programa: () => V.programa(e, id), orden: () => V.orden(e),
+    rutinas: () => V.rutinas(e), rutina: () => V.rutina(e, ui, id), orden: () => V.orden(e),
     progreso: () => V.progreso(e, ui, id, ahora), sesion: () => V.sesion(e, id),
     ejercicios: () => V.ejercicios(e, ui), ejercicio: () => V.ejercicio(e, ui, id), ajustes: () => V.ajustes(e, ui, ahora),
   }[ruta]?.();
@@ -96,7 +96,7 @@ function pintar() {
 }
 addEventListener('hashchange', () => { navegado = true; if (dialogo.open) dialogo.close(); pintar(); });
 addEventListener('scroll', () => { if (rutaAnterior !== null) alturas.set(rutaAnterior, scrollY); }, { passive: true });
-const volver = () => { if (navegado) history.back(); else cambiarPor({ rutina: 'rutinas', programa: 'rutinas', orden: 'rutinas', ejercicio: 'ejercicios', sesion: 'progreso' }[partes()[0]] ?? ''); };
+const volver = () => { if (navegado) history.back(); else cambiarPor({ rutina: 'rutinas', orden: 'rutinas', ejercicio: 'ejercicios', sesion: 'progreso' }[partes()[0]] ?? ''); };
 const medirPie = () => document.documentElement.style.setProperty('--pie', `${$('pie').offsetHeight}px`);
 new ResizeObserver(medirPie).observe($('pie'));
 
@@ -478,18 +478,6 @@ const acciones = {
   'orden-mover': (d) => { moverEn(e.rotacion, +d.i, +d.s); nuevoOrden(); },
   'orden-quitar': (d) => { e.rotacion.splice(+d.i, 1); nuevoOrden(); },
   'orden-anadir': (d) => { e.rotacion.push(d.id); nuevoOrden(); avisar('Añadida al final'); },
-  'usar-programa': async (d) => {
-    const p = PROGRAMAS.find((x) => x.id === d.id);
-    const r = await preguntar({ titulo: `¿Usar «${p.nombre}»?`, texto: 'Cambia el orden de tus entrenos y añade las rutinas que falten. Las que ya tienes no se tocan.',
-      botones: [{ texto: 'Usar', valor: 'si', clase: 'principal' }, { texto: 'Cancelar', valor: '', clase: '' }] });
-    if (r !== 'si') return;
-    for (const x of p.rutinas) if (p.orden.includes(x.id) && !e.rutinas.some((y) => y.id === x.id)) e.rutinas.push(structuredClone(x));
-    e.rotacion = [...p.orden];
-    e.cola = [...p.orden];
-    guardar();
-    cambiarPor('');
-    avisar(`Listo: ${p.nombre}`);
-  },
   'nueva-rutina': () => { const id = 'r' + Date.now(); e.rutinas.push({ id, nombre: 'Rutina nueva', lema: '', ejercicios: [] }); guardar(); ui.editando = id; ir('rutina/' + id); },
   'editar-rutina': () => { ui.editando = ui.editando ? null : partes()[1]; pintar(); scrollTo(0, 0); },
   'rej-mover': (d) => { moverEn(rutinaAbierta().ejercicios, +d.i, +d.s); cambio(); },
