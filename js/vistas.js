@@ -58,7 +58,7 @@ export const menu = (ruta, e) => {
 /* ---------- Inicio ---------- */
 export function inicio(e, ui, ahora) {
   const c = L.carrera(e, ahora), r = racha(e, ahora);
-  const toca = L.rutinaQueToca(e), rt = e.rutinas.find((x) => x.id === (e.activa?.rutinaId ?? ui.elegida ?? toca)) ?? e.rutinas[0];
+  const a = e.activa && !L.sinEstrenar(e.activa) ? e.activa : null;
   const f = L.fatiga(e, ahora), semana = L.sesionesDeSemana(e, ahora), lunes = L.inicioSemana(ahora);
   const hoyHecho = semana.some((s) => !L.diasEntre(s.inicio, ahora));
   const ult = [...e.sesiones].sort((a, b) => b.inicio - a.inicio)[0];
@@ -72,15 +72,20 @@ export function inicio(e, ui, ahora) {
       <a class="racha ${r ? 'viva' : ''}" href="#/logros" aria-label="Racha: ${plural(r, 'semana', 'semanas')}">${IC.llama}<b>${r}</b></a>
       <a class="redondo" href="#/ajustes" aria-label="Ajustes">${IC.ajustes}</a>
     </header>
-    ${rt ? html`<section class="heroe">
-      <div class="heroe-cuerpo">${mapa(L.seriesPorMusculo(e, rt.ejercicios))}</div>
-      <p class="sobre">${e.activa ? 'Lo tienes a medias' : rt.id !== toca ? 'Has elegido' : hoyHecho ? 'Tu próximo entreno' : 'Hoy toca'}</p>
-      <h1>${rt.nombre}</h1>
-      <p class="heroe-musc">${gruposDe(e, rt.ejercicios).join(', ')}</p>
-      <ul class="datos"><li><b>${rt.ejercicios.length}</b> ${ejs(rt)}</li><li><b>${rt.ejercicios.reduce((t, x) => t + x.series, 0)}</b> series</li><li><b>${L.duracionPrevista(rt)}</b> min</li></ul>
-      <div class="tira">${rt.ejercicios.map((x) => mini(L.buscarEjercicio(e, x.ej)))}</div>
-      <div class="par"><button class="boton principal" data-a="${e.activa ? 'central' : 'empezar'}" data-id="${rt.id}">${e.activa ? 'Seguir entreno' : 'Empezar'}</button><a class="boton" href="#/rutina/${rt.id}">Ver</a></div>
-    </section>` : html`<section class="heroe"><h1>Sin rutinas</h1><p class="nota">Crea una o elige un programa.</p><a class="boton principal" href="#/rutinas">Ir a rutinas</a></section>`}
+    ${a ? html`<section class="heroe">
+      <div class="heroe-cuerpo">${mapa(L.seriesPorMusculo(e, a.ejercicios))}</div>
+      <p class="sobre">Lo tienes a medias</p>
+      <h1>${a.nombre}</h1>
+      <ul class="datos"><li><b>${a.ejercicios.length}</b> ${ejs(a)}</li><li><b>${L.hechasDe(a)}</b> ${L.hechasDe(a) === 1 ? 'serie hecha' : 'series hechas'}</li></ul>
+      <div class="tira">${a.ejercicios.map((x) => mini(L.buscarEjercicio(e, x.ej)))}</div>
+      <a class="boton principal" href="#/entreno">Seguir entreno</a>
+    </section>` : html`<section class="heroe">
+      <div class="heroe-cuerpo">${crudo(cuerpo(f))}</div>
+      <p class="sobre">${hoyHecho ? 'Hoy ya has entrenado' : 'Tú mandas'}</p>
+      <h1 class="pregunta">¿Qué entrenas hoy?</h1>
+      <p class="heroe-musc">Elige músculos y ve añadiendo ejercicios.</p>
+      <button class="boton principal" data-a="central">Empezar</button>
+    </section>`}
     <section class="tarjeta">
       <div class="titulo"><h2>Esta semana</h2><span class="dato"><b>${semana.length}</b> de ${e.ajustes.meta}</span></div>
       <ol class="semana">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d, i) => {
@@ -91,12 +96,11 @@ export function inicio(e, ui, ahora) {
       <div class="titulo"><h2>Recuperación</h2>${IC.sigue}</div>
       <div class="recu">${crudo(cuerpo(f))}<div>${calientes.length ? html`<p>${calientes[0][1] > 0.5 ? html`<b>${MUSCULOS[calientes[0][0]].nombre}</b> sigue al rojo.` : 'Casi todo frío: puedes darle a lo que quieras.'}</p>
         <ul class="lista-calor">${calientes.slice(0, 4).map(([m, v]) => html`<li><span>${MUSCULOS[m].nombre}</span><b>${Math.round((1 - v) * 100)} %</b></li>`)}</ul>` : html`<p>Todo frío y descansado. Lo que entrenes se pondrá al rojo y se irá enfriando con los días.</p>`}</div></div></a>
-    <section><div class="titulo"><h2>Prefiero otro</h2></div><div class="carril">
-      ${e.rutinas.filter((x) => x.id !== rt?.id).map((x) => {
+    ${e.rutinas.length > 0 && html`<section><div class="titulo"><h2>O sigue una rutina</h2></div><div class="carril">
+      ${e.rutinas.map((x) => {
         const s = L.seriesPorMusculo(e, x.ejercicios), d = L.descansado(f, Object.keys(s).filter((m) => s[m] >= 3));
-        return html`<button class="carta" data-a="elegir" data-id="${x.id}">${mapa(s)}<b>${x.nombre}</b><small>${ultima(x.id) ? L.haceCuanto(ultima(x.id), ahora) : 'sin estrenar'}</small><small class="${d < 50 ? 'caliente' : 'frio'}">${d} % descansado</small></button>`;
-      })}
-      <button class="carta libre" data-a="empezar" data-id="">${IC.mas}<b>Entreno libre</b><small>eliges sobre la marcha</small></button></div></section>
+        return html`<a class="carta" href="#/rutina/${x.id}">${mapa(s)}<b>${x.nombre}</b><small>${ultima(x.id) ? L.haceCuanto(ultima(x.id), ahora) : 'sin estrenar'}</small><small class="${d < 50 ? 'caliente' : 'frio'}">${d} % descansado</small></a>`;
+      })}</div></section>`}
     <a class="tarjeta enlace" href="#/progreso/cuerpo"><div class="titulo"><h2>Peso corporal</h2>${IC.sigue}</div>
       ${pesos.length ? html`<div class="pesito"><p><b class="grande">${L.num(pesos.at(-1).media, 1)}</b> kg de tendencia</p>${chispa(pesos.map((p) => p.media))}</div>` : html`<p class="nota">Apúntalo para ver si bajas de verdad, sin que te engañe el agua de un día.</p>`}</a>
     ${ult && html`<section><div class="titulo"><h2>Último entreno</h2></div>${tarjetaSesion(e, ult, ahora)}</section>`}
@@ -168,6 +172,7 @@ function bloque(e, x, i, ui) {
     <button class="anadir" data-a="otra-serie" data-i="${i}">${IC.mas}Añadir serie</button></section>`;
 }
 
+const pendientes = (a) => a.ejercicios.some((x) => x.series.some((s) => !s.hecha));
 export const cifrasEntreno = (e, ahora) => {
   const a = e.activa, t = L.totales(e, [{ inicio: 0, fin: 0, ejercicios: a.ejercicios.map((x) => ({ ej: x.ej, series: x.series.filter((s) => s.hecha) })) }]);
   const total = a.ejercicios.reduce((n, x) => n + L.efectivas(x.series).length, 0);
@@ -178,9 +183,10 @@ export function entreno(e, ui, ahora) {
   return html`<header class="cab fija"><button class="redondo" data-a="volver" aria-label="Minimizar entreno">${IC.abajo}</button><h1>${a.nombre}</h1><button class="boton mini-b principal" data-a="terminar">${a.editaDe ? 'Guardar' : 'Terminar'}</button>
       <i class="barra"><i style="width:${total ? Math.round((L.hechasDe(a) / total) * 100) : 0}%"></i></i></header>
     <dl class="cifras fila-cifras" id="cifras">${cifrasEntreno(e, ahora)}</dl>
+    ${a.grupos && html`<button class="hoy-toca" data-a="que-hoy">${a.grupos.length ? `Hoy: ${a.grupos.map((g) => GRUPOS[g].nombre).join(', ')}` : 'Sin músculos elegidos'}<span class="accion">Cambiar</span></button>`}
     ${a.ejercicios.map((x, i) => bloque(e, x, i, ui))}
-    ${!a.ejercicios.length && html`<div class="vacio"><p>Añade el primer ejercicio y empieza.</p></div>`}
-    <button class="boton" data-a="anadir-activa">${IC.mas}Añadir ejercicio</button>
+    ${!a.ejercicios.length && html`<div class="vacio"><p>Añade el primer ejercicio. Al terminarlo, añades el siguiente.</p></div>`}
+    <button class="boton ${a.grupos && !pendientes(a) ? 'principal' : ''}" id="anadir-ej" data-a="anadir-activa">${IC.mas}${a.grupos && a.ejercicios.length ? 'Añadir otro ejercicio' : 'Añadir ejercicio'}</button>
     <button class="texto peligro" data-a="descartar">${a.editaDe ? 'Salir sin guardar' : 'Descartar entreno'}</button>`;
 }
 export function teclado(e, ui) {
@@ -206,7 +212,7 @@ export function fin(e, ui, id, ahora) {
     <section class="tarjeta subida">${emblema(c.rango, c.nivel, 72)}<div class="crece"><b>${sube ? `Subes al nivel ${c.nivel}` : `Nivel ${c.nivel}, ${c.rango.nombre}`}</b><i class="barra"><i class="crecebarra" style="--de:${sube ? 0 : Math.round((antes.tiene / antes.pide) * 100)}%;width:${Math.round((c.tiene / c.pide) * 100)}%"></i></i><small>+${gana} de experiencia</small></div></section>
     ${r.records.length > 0 && html`<section class="tarjeta"><h2>${plural(r.records.length, 'récord nuevo', 'récords nuevos')}</h2><ul class="records">${r.records.map((x) => html`<li>${mini(L.buscarEjercicio(e, x.id))}<span class="crece">${x.nombre}<small>antes ${L.textoSerie(x.tipo, x.antes)}</small></span><b>${L.textoSerie(x.tipo, x.serie)}</b></li>`)}</ul></section>`}
     ${ui.cambios && html`<section class="tarjeta"><h2>Has cambiado la rutina</h2><p class="nota">¿Quieres que ${ui.cambios.nombre} se quede como la has hecho hoy?</p><button class="boton" data-a="guardar-cambios">Guardar en la rutina</button></section>`}
-    <a class="boton principal" href="#/">Listo</a>${sig && html`<p class="nota centro">El próximo día toca ${sig.nombre}.</p>`}</div>`;
+    <a class="boton principal" href="#/">Listo</a>${!s.rutinaId && html`<button class="boton" data-a="hacer-rutina" data-id="${s.id}">Guardar como rutina</button>`}${e.rotacion.includes(s.rutinaId) && sig && html`<p class="nota centro">El próximo día toca ${sig.nombre}.</p>`}</div>`;
 }
 
 /* ---------- Rutinas ---------- */
@@ -215,7 +221,7 @@ export function rutinas(e) {
   return html`${cab('Rutinas', html`<button class="redondo" data-a="nueva-rutina" aria-label="Nueva rutina">${IC.mas}</button>`, false)}
     <section class="tarjeta"><div class="titulo"><h2>Orden</h2><a href="#/orden" class="accion">Cambiar</a></div>
       ${orden.length ? html`<ol class="orden">${orden.map((r) => html`<li>${mapa(L.seriesPorMusculo(e, r.ejercicios))}<small>${r.nombre}</small></li>`)}</ol>` : html`<p class="nota">Sin orden: eliges tú cada día.</p>`}
-      <p class="nota">La app te propone la siguiente. Si te saltas una, te espera.</p></section>
+      <p class="nota">Aquí se marca la siguiente, por si quieres seguirlo. Si te saltas una, te espera.</p></section>
     <section>${e.rutinas.map((r) => html`<article class="tarjeta rut"><a href="#/rutina/${r.id}">${mapa(L.seriesPorMusculo(e, r.ejercicios))}<div class="crece"><h2>${r.nombre}</h2><small>${r.lema || gruposDe(e, r.ejercicios).join(', ')}</small>
         <ul class="datos"><li><b>${r.ejercicios.length}</b> ${ejs(r)}</li><li><b>${L.duracionPrevista(r)}</b> min</li></ul></div>${r.id === toca && html`<span class="etiqueta">Toca</span>`}</a>
         <button class="boton" data-a="empezar" data-id="${r.id}">Empezar</button></article>`)}</section>
@@ -256,7 +262,7 @@ export function rutina(e, ui, id) {
 }
 
 /* ---------- Ejercicios ---------- */
-const filtros = (activo, accion) => html`<div class="carril filtros" role="group" aria-label="Músculo">${Object.entries(GRUPOS).map(([g, x]) => html`<button data-a="${accion}" data-v="${g}" aria-pressed="${String(activo === g)}">${crudo(cuerpo(Object.fromEntries(x.musculos.map((m) => [m, 0.75])), { ver: ladoDe(x.musculos[0]) }))}<span>${x.nombre}</span></button>`)}</div>`;
+const filtros = (activo, accion) => html`<div class="carril filtros" role="group" aria-label="Músculo">${Object.entries(GRUPOS).sort(([a], [b]) => (Array.isArray(activo) ? activo.includes(b) - activo.includes(a) : 0)).map(([g, x]) => html`<button data-a="${accion}" data-v="${g}" aria-pressed="${String([].concat(activo ?? []).includes(g))}">${crudo(cuerpo(Object.fromEntries(x.musculos.map((m) => [m, 0.75])), { ver: ladoDe(x.musculos[0]) }))}<span>${x.nombre}</span></button>`)}</div>`;
 export function ejercicios(e, ui) {
   return html`${cab('Ejercicios', html`<button class="redondo" data-a="crear-suelto" aria-label="Crear ejercicio propio">${IC.mas}</button>`, false)}
     <label class="busca">${IC.lupa}<input id="busca-l" type="search" placeholder="Buscar" aria-label="Buscar ejercicio" autocomplete="off" data-c="busca-l" value="${ui.busca}"></label>
@@ -411,10 +417,20 @@ export const lectura = (unidad, q) => html`<b>${L.num(q.v, 1)} ${unidad}</b><spa
 /* ---------- Ventanas ---------- */
 export const pregunta = (o) => html`<form method="dialog"><h2>${o.titulo}</h2>${o.texto && html`<p class="nota">${o.texto}</p>`}${o.botones.map((b) => html`<button class="boton ${b.clase}" value="${b.valor}">${b.texto}</button>`)}</form>`;
 export const opciones = (titulo, l) => html`<div><header class="cab"><h2>${titulo}</h2><button class="redondo" data-a="cerrar" aria-label="Cerrar">${IC.quitar}</button></header><ul class="opciones">${l.map((o) => html`<li><button data-a="opcion" data-v="${o.v}" class="${o.clase || ''}" aria-pressed="${String(!!o.activa)}">${o.icono ? IC[o.icono] : o.letra ? html`<span class="num t${o.letra}">${o.letra}</span>` : ''}<span class="crece">${o.t}${o.sub && html`<small>${o.sub}</small>`}</span>${o.activa && IC.hecho}</button></li>`)}</ul></div>`;
-export const elegir = (e) => html`<div class="elegir"><header class="cab"><h2>Elige ejercicio</h2><button class="redondo" data-a="cerrar" aria-label="Cerrar">${IC.quitar}</button></header>
-  <label class="busca">${IC.lupa}<input id="busca" type="search" placeholder="Buscar" aria-label="Buscar ejercicio" autocomplete="off" data-c="busca"></label>${filtros(null, 'filtro')}<div class="resultados" id="resultados">${resultados(e, '', null)}</div></div>`;
+export const elegir = (e, grupos) => html`<div class="elegir"><header class="cab"><h2>Elige ejercicio</h2><button class="redondo" data-a="cerrar" aria-label="Cerrar">${IC.quitar}</button></header>
+  <label class="busca">${IC.lupa}<input id="busca" type="search" placeholder="Buscar" aria-label="Buscar ejercicio" autocomplete="off" data-c="busca"></label>${filtros(grupos, 'filtro')}<div class="resultados" id="resultados">${resultados(e, '', grupos)}</div></div>`;
+// Qué se entrena hoy: se tocan los músculos y se empieza sin ningún ejercicio puesto.
+export function queEntrenas(e, ahora, elegidos, cambiando) {
+  const f = L.fatiga(e, ahora), a = e.activa;
+  return html`<div class="que"><header class="cab"><h2>¿Qué entrenas hoy?</h2><button class="redondo" data-a="cerrar" aria-label="Cerrar">${IC.quitar}</button></header>
+    <div class="musculos" role="group" aria-label="Músculos de hoy">${Object.entries(GRUPOS).map(([g, x]) => { const d = L.descansado(f, x.musculos); return html`<button data-a="musculo" data-v="${g}" aria-pressed="${String(elegidos.includes(g))}">${crudo(cuerpo(Object.fromEntries(x.musculos.map((m) => [m, 0.75])), { ver: ladoDe(x.musculos[0]) }))}<b>${x.nombre}</b><small class="${d < 50 ? 'caliente' : ''}">${d} %</small></button>`; })}</div>
+    <p class="nota centro">Toca uno o varios. El % es lo descansado que está.</p>
+    <button class="boton principal" id="que-si" data-a="${cambiando ? 'cambiar-hoy' : 'empezar-hoy'}">${textoQue(elegidos, cambiando)}</button>
+    ${!cambiando && a && html`<a class="boton" href="#/entreno">Seguir con ${a.nombre}</a>`}</div>`;
+}
+export const textoQue = (g, cambiando) => (cambiando ? 'Guardar' : g.length ? `Empezar ${L.nombreDe(g).toLowerCase()}` : 'Empezar sin elegir');
 export function resultados(e, texto, grupo) {
-  const l = L.filtrarEjercicios(e, texto, grupo), t = texto.trim();
+  const t = texto.trim(), l = L.porCostumbre(e, L.filtrarEjercicios(e, texto, grupo));
   return html`${l.map((x) => html`<button data-a="escoger" data-id="${x.id}">${mini(x)}<span class="crece">${x.nombre}<small>${GRUPOS[x.grupo].nombre}, ${TIPOS[x.tipo].nombre.toLowerCase()}</small></span>${IC.mas}</button>`)}${!l.length && html`<p class="nota">No está en la lista.</p>`}<button class="boton" data-a="crear-ejercicio">${t ? `Crear «${t}»` : 'Crear ejercicio propio'}</button>`;
 }
 export const crear = (nombre, grupo) => html`<div><h2>Ejercicio propio</h2><label class="campo">Nombre<input id="c-nombre" type="text" maxlength="50" autocomplete="off" value="${nombre}"></label>

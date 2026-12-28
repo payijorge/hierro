@@ -61,7 +61,7 @@ export const sinTildes = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '
 export function filtrarEjercicios(estado, texto, grupo) {
   const palabras = sinTildes(texto).split(/\s+/).filter(Boolean);
   return [...estado.propios, ...EJERCICIOS].filter((e) => {
-    if (grupo && e.grupo !== grupo) return false;
+    if (grupo?.length && !(Array.isArray(grupo) ? grupo.includes(e.grupo) : grupo === e.grupo)) return false;
     const donde = sinTildes(`${e.nombre} ${GRUPOS[e.grupo].nombre} ${TIPOS[e.tipo].nombre}`);
     return palabras.every((p) => donde.includes(p));
   });
@@ -155,6 +155,25 @@ export function discos(total, barra = 20, juego = [25, 20, 15, 10, 5, 2.5, 1.25]
 /* ---------- Entrenos ---------- */
 const filaVacia = (t = 'N') => ({ t, kg: null, reps: null, hecha: false });
 export const nuevoEnActiva = (o) => ({ ej: o.ej, objetivo: o.series, min: o.min, max: o.max, desc: o.desc, series: Array.from({ length: o.series }, () => filaVacia()) });
+// "Espalda y bíceps", con lo que se elige al empezar.
+export function nombreDe(grupos) {
+  if (!grupos.length) return 'Entreno libre';
+  if (grupos.length === Object.keys(GRUPOS).length) return 'Cuerpo entero';
+  const n = grupos.map((g, i) => (i ? GRUPOS[g].nombre.toLowerCase() : GRUPOS[g].nombre));
+  return n.length === 1 ? n[0] : `${n.slice(0, -1).join(', ')} ${/^h?i/.test(n.at(-1)) ? 'e' : 'y'} ${n.at(-1)}`;
+}
+export const nuevaLibre = (grupos, ahora) => ({ ...nuevaActiva(null, ahora), nombre: nombreDe(grupos), grupos });
+// Abierto sin nada que perder: se puede cambiar por otro sin preguntar.
+export const sinEstrenar = (a) => !a.editaDe && !hechasDe(a) && (!!a.rutinaId || !a.ejercicios.length);
+const vecesDe = (estado) => { const m = new Map(); for (const s of estado.sesiones) for (const x of s.ejercicios) m.set(x.ej, (m.get(x.ej) ?? 0) + 1); return m; };
+// Los que más hace, primero.
+export const porCostumbre = (estado, lista) => { const v = vecesDe(estado); return [...lista].sort((a, b) => (v.get(b.id) ?? 0) - (v.get(a.id) ?? 0)); };
+// Un ejercicio que se añade sobre la marcha sale con las series y repeticiones de la última vez.
+export function comoUltima(estado, id) {
+  const s = [...estado.sesiones].sort((a, b) => b.inicio - a.inicio).find((x) => x.ejercicios.some((y) => y.ej === id && efectivas(y.series).length));
+  const x = s?.ejercicios.find((y) => y.ej === id && efectivas(y.series).length);
+  return x ? { ej: id, series: efectivas(x.series).length, min: x.min, max: x.max, desc: x.desc } : { ej: id, series: 3, min: 8, max: 12, desc: buscarEjercicio(estado, id).desc };
+}
 export function nuevaActiva(rutina, ahora) {
   return {
     id: 's' + ahora, rutinaId: rutina?.id ?? null, nombre: rutina?.nombre ?? 'Entreno libre',
@@ -171,7 +190,10 @@ export function cerrarActiva(estado, ahora) {
   const a = estado.activa;
   const ejercicios = a.ejercicios.map(({ ej, objetivo, min, max, desc, series }) => ({ ej, objetivo, min, max, desc, series: series.filter((s) => s.hecha).map(({ t, kg, reps }) => ({ t, kg, reps })) })).filter((e) => e.series.length);
   const fin = a.editaDe ? a.fin : (a.ultima && ahora - a.ultima > HORA / 2 ? a.ultima : ahora);
-  const sesion = { id: a.id, rutinaId: a.rutinaId, nombre: a.nombre, inicio: a.inicio, fin, ejercicios };
+  // Si no dijo qué entrenaba, el nombre sale de lo que ha hecho.
+  const hechos = new Set(ejercicios.map((x) => buscarEjercicio(estado, x.ej).grupo));
+  const nombre = a.grupos && !a.grupos.length && hechos.size ? nombreDe(Object.keys(GRUPOS).filter((g) => hechos.has(g))) : a.nombre;
+  const sesion = { id: a.id, rutinaId: a.rutinaId, nombre, inicio: a.inicio, fin, ejercicios };
   if (a.editaDe) return { ...estado, activa: null, sesiones: estado.sesiones.flatMap((s) => (s.id === a.editaDe ? (ejercicios.length ? [sesion] : []) : [s])) };
   if (!ejercicios.length) return { ...estado, activa: null };
   return { ...estado, activa: null, sesiones: [...estado.sesiones, sesion], cola: tacharDeCola(estado, a.rutinaId) };
@@ -357,6 +379,7 @@ function limpiarActiva(a) {
   return {
     id: texto(a.id), rutinaId: texto(a.rutinaId) || null, nombre: texto(a.nombre) || 'Entreno', inicio: a.inicio, fin: fecha(a.fin), ultima: fecha(a.ultima),
     editaDe: texto(a.editaDe) || null, descanso: d && fecha(d.fin) && fecha(d.total) ? { fin: d.fin, total: d.total } : null, ejercicios,
+    ...(Array.isArray(a.grupos) && { grupos: Object.keys(GRUPOS).filter((g) => a.grupos.includes(g)) }),
   };
 }
 

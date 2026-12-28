@@ -8,7 +8,7 @@ const CLAVE = 'hierro';
 const $ = (id) => document.getElementById(id);
 const vista = $('vista'), dialogo = $('dialogo');
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
-const ui = { elegida: null, medida: 'peso', todo: false, tecla: null, editando: null, busca: '', grupo: null, pest: 'tecnica', mes: 0, barras: 'kilos', rango: 7, cambios: null };
+const ui = { medida: 'peso', todo: false, tecla: null, editando: null, busca: '', grupo: null, pest: 'tecnica', mes: 0, barras: 'kilos', rango: 7, cambios: null };
 
 /* ---------- Guardado ---------- */
 let bloqueado = false;
@@ -93,7 +93,7 @@ function avisar(texto, ms = 2600, clase = '') {
   clearTimeout(reloj);
   reloj = setTimeout(() => { $('aviso').className = ''; }, ms);
 }
-let alEscoger = null, filtro = null;
+let alEscoger = null, filtro = [];
 function abrir(contenido) {
   dialogo.innerHTML = contenido;
   dialogo.returnValue = '';
@@ -107,7 +107,7 @@ const esperar = (contenido, leer = (v) => v) => new Promise((ok) => {
 });
 const preguntar = (o) => esperar(V.pregunta(o));
 const confirmar = async (titulo, texto, sí, no = 'Cancelar') => (await preguntar({ titulo, texto, botones: [{ texto: sí, valor: 'si', clase: 'peligro' }, { texto: no, valor: '', clase: 'principal' }] })) === 'si';
-const elegirEjercicio = (fn) => { alEscoger = fn; filtro = null; abrir(V.elegir(e)); };
+const elegirEjercicio = (fn, grupos = []) => { alEscoger = fn; filtro = [...grupos]; abrir(V.elegir(e, filtro)); };
 const refrescarLista = () => { $('resultados').innerHTML = V.resultados(e, $('busca').value, filtro); };
 dialogo.addEventListener('click', (ev) => { if (ev.target === dialogo) dialogo.close(); });
 
@@ -169,6 +169,7 @@ function pintarBloque(i) {
   nuevo.innerHTML = V.entreno({ ...e }, ui, Date.now());
   $('ej-' + i)?.replaceWith(nuevo.content.getElementById('ej-' + i));
   $('cifras').innerHTML = V.cifrasEntreno(e, Date.now());
+  $('anadir-ej').replaceWith(nuevo.content.getElementById('anadir-ej'));
   vista.querySelector('.fija .barra').replaceWith(nuevo.content.querySelector('.fija .barra'));
 }
 function pintarTeclado() {
@@ -240,7 +241,7 @@ function marcar(i, j) {
   latir();
   pintarBloque(i);
   if (record) avisar(`Récord: ${L.textoSerie(tipo, s)}`, 3200, 'oro');
-  if (x.series.every((y) => y.hecha)) { const k = a.ejercicios.findIndex((y, n) => n > i && y.series.some((z) => !z.hecha)); if (k >= 0) setTimeout(() => aLaVista($('ej-' + k)), 350); }
+  if (x.series.every((y) => y.hecha)) { const k = a.ejercicios.findIndex((y, n) => n > i && y.series.some((z) => !z.hecha)); if (k >= 0) setTimeout(() => aLaVista($('ej-' + k)), 350); else if (a.grupos && !quedan) setTimeout(() => aLaVista($('anadir-ej'), 'center'), 350); }
 }
 const firma = (l) => JSON.stringify(l.map((x) => [x.ej, x.series, x.min, x.max]));
 
@@ -256,7 +257,6 @@ async function terminar() {
   const { id, editaDe } = a, rut = e.rutinas.find((r) => r.id === a.rutinaId);
   const hoy = a.ejercicios.map((x) => ({ ej: x.ej, series: Math.max(1, L.efectivas(x.series).length), min: x.min, max: x.max, desc: x.desc }));
   e = L.cerrarActiva(e, Date.now());
-  ui.elegida = null;
   guardar();
   if (editaDe) { avisar('Cambios guardados'); return cambiarPor(e.sesiones.some((s) => s.id === id) ? 'sesion/' + id : 'progreso/historial'); }
   ui.cambios = rut && firma(hoy) !== firma(rut.ejercicios) ? { id: rut.id, nombre: rut.nombre, ejercicios: hoy } : null;
@@ -335,20 +335,41 @@ const rutinaAbierta = () => e.rutinas.find((r) => r.id === partes()[1]);
 const moverEn = (l, i, s) => { const j = i + s; if (j >= 0 && j < l.length) [l[i], l[j]] = [l[j], l[i]]; };
 const nuevoOrden = () => { e.cola = [...e.rotacion]; cambio(); };
 const leerPeso = (v) => (v === 'si' ? L.leerNumero($('n-valor').value) : v === 'quitar' ? 0 : null);
-const empezar = (id) => {
-  if (e.activa) { avisar('Ya tienes un entreno abierto'); return ir('entreno'); }
-  e.activa = L.nuevaActiva(e.rutinas.find((r) => r.id === id), Date.now());
+const empezar = (activa) => {
+  // Uno abierto sin ninguna serie hecha no es un entreno: se cambia por el nuevo.
+  if (e.activa && !L.sinEstrenar(e.activa)) { avisar('Ya tienes un entreno abierto'); return ir('entreno'); }
+  e.activa = activa;
+  ui.tecla = null;
   guardar();
   alturas.delete('entreno/');
   ir('entreno');
   navigator.storage?.persist?.().catch(() => {});
 };
+const musculosElegidos = () => [...dialogo.querySelectorAll('.musculos [aria-pressed="true"]')].map((b) => b.dataset.v);
+const anadirHoy = () => elegirEjercicio((id) => { e.activa.ejercicios.push(L.nuevoEnActiva(L.comoUltima(e, id))); cambio(); aLaVista($('ej-' + (e.activa.ejercicios.length - 1))); }, e.activa.grupos);
 
 const acciones = {
   volver,
-  elegir: (d) => { ui.elegida = d.id; pintar(); scrollTo({ top: 0, behavior: quieto.matches ? 'auto' : 'smooth' }); },
-  empezar: (d) => empezar(d.id),
-  central: () => (e.activa ? ir('entreno') : empezar(ui.elegida ?? L.rutinaQueToca(e))),
+  empezar: (d) => empezar(L.nuevaActiva(e.rutinas.find((r) => r.id === d.id), Date.now())),
+  // El botón del centro: seguir lo que haya a medias o elegir qué toca hoy.
+  central: () => (e.activa && !L.sinEstrenar(e.activa) ? ir('entreno') : abrir(V.queEntrenas(e, Date.now(), e.activa?.grupos ?? []))),
+  musculo: (d, b) => { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); $('que-si').textContent = V.textoQue(musculosElegidos(), $('que-si').dataset.a === 'cambiar-hoy'); },
+  'empezar-hoy': () => {
+    const g = musculosElegidos();
+    dialogo.close();
+    // La lista se abre ya en la pantalla del entreno: al cambiar de pantalla se cierran las ventanas.
+    addEventListener('hashchange', anadirHoy, { once: true });
+    empezar(L.nuevaLibre(g, Date.now()));
+  },
+  'que-hoy': () => abrir(V.queEntrenas(e, Date.now(), e.activa.grupos, true)),
+  'cambiar-hoy': () => { const g = musculosElegidos(); dialogo.close(); Object.assign(e.activa, { grupos: g, nombre: L.nombreDe(g) }); cambio(); },
+  'hacer-rutina': (d) => {
+    const s = e.sesiones.find((x) => x.id === d.id), id = 'r' + Date.now();
+    e.rutinas.push({ id, nombre: s.nombre, lema: '', ejercicios: s.ejercicios.map((x) => ({ ej: x.ej, series: Math.max(1, L.efectivas(x.series).length), min: x.min, max: x.max, desc: x.desc })) });
+    s.rutinaId = id;
+    cambio();
+    avisar('Guardada en Rutinas');
+  },
   celda: (d) => abrirTecla(+d.i, +d.j, d.campo),
   tecla: (d) => teclear(d.v),
   'cerrar-teclado': cerrarTecla,
@@ -378,7 +399,7 @@ const acciones = {
   'mas-descanso': (d) => { const t = e.activa.descanso; if (!t) return; t.fin += +d.s * 1000; t.total = Math.max(t.total, t.fin - Date.now()); guardar(); latir(); },
   saltar: () => { e.activa.descanso = null; guardar(); latir(); },
   'otra-serie': (d) => { const x = e.activa.ejercicios[+d.i]; if (x.series.length < 30) x.series.push({ t: 'N', kg: null, reps: null, hecha: false }); guardar(); pintarBloque(+d.i); },
-  'anadir-activa': () => elegirEjercicio((id) => { e.activa.ejercicios.push(L.nuevoEnActiva({ ej: id, series: 3, min: 8, max: 12, desc: L.buscarEjercicio(e, id).desc })); cambio(); aLaVista($('ej-' + (e.activa.ejercicios.length - 1))); }),
+  'anadir-activa': anadirHoy,
   terminar, descartar,
   'guardar-cambios': () => { const r = e.rutinas.find((x) => x.id === ui.cambios.id); if (r) r.ejercicios = ui.cambios.ejercicios; ui.cambios = null; cambio(); avisar('Rutina actualizada'); },
 
@@ -393,7 +414,6 @@ const acciones = {
     for (const x of p.rutinas) if (p.orden.includes(x.id) && !e.rutinas.some((y) => y.id === x.id)) e.rutinas.push(structuredClone(x));
     e.rotacion = [...p.orden];
     e.cola = [...p.orden];
-    ui.elegida = null;
     guardar();
     cambiarPor('');
     avisar(`Listo: ${p.nombre}`);
@@ -464,9 +484,9 @@ const acciones = {
 
   cerrar: () => dialogo.close(),
   opcion: (d) => dialogo.close(d.v),
-  filtro: (d) => { filtro = filtro === d.v ? null : d.v; for (const b of dialogo.querySelectorAll('.filtros button')) b.setAttribute('aria-pressed', b.dataset.v === filtro); refrescarLista(); },
+  filtro: (d, b) => { filtro = filtro.includes(d.v) ? filtro.filter((g) => g !== d.v) : [...filtro, d.v]; b.setAttribute('aria-pressed', filtro.includes(d.v)); refrescarLista(); },
   escoger: (d) => { dialogo.close(); alEscoger(d.id); },
-  'crear-ejercicio': () => abrir(V.crear($('busca').value.trim(), filtro)),
+  'crear-ejercicio': () => abrir(V.crear($('busca').value.trim(), filtro[0])),
   'guardar-ejercicio': () => {
     const nombre = $('c-nombre').value.trim(), grupo = $('c-grupo').value;
     if (!nombre) return $('c-nombre').focus();
@@ -498,7 +518,7 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-a]');
   if (!b || b.disabled) return;
   if (repetido) { repetido = false; return; }
-  acciones[b.dataset.a]?.(b.dataset);
+  acciones[b.dataset.a]?.(b.dataset, b);
 });
 
 // Mantener pulsado + o - repite.
