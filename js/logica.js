@@ -59,7 +59,7 @@ export const baseDe = (id) => (id.endsWith(UNI) ? id.slice(0, -UNI.length) : id)
 export const esUni = (id) => id.endsWith(UNI);
 export const cambiarLado = (id) => (esUni(id) ? baseDe(id) : id + UNI);
 // Fuera los que ya se hacen con un lado o no tiene sentido hacerlos así.
-const SIN_UNI = new Set(['remo-mancuerna', 'zancadas', 'bulgara', 'elevaciones-laterales-polea', 'hack', 'encogimientos']);
+const SIN_UNI = new Set(['remo-mancuerna', 'zancadas', 'bulgara', 'elevaciones-laterales-polea', 'hack', 'encogimientos', 'pullover-maquina']);
 export const admiteUni = (ej) => ['maquina', 'polea', 'mancuerna'].includes(ej.tipo) && ej.grupo !== 'abdomen' && !SIN_UNI.has(baseDe(ej.id));
 export const miembroDe = (ej) => (ej.grupo === 'pierna' ? 'pierna' : 'brazo');
 const encontrar = (estado, id) => PORID.get(id) || estado.propios.find((e) => e.id === id);

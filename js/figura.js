@@ -184,6 +184,13 @@ function equipo(e, x, p) {
   if (e.con === 'barraCadera') { const b = sum(x.c, x.f, 13); detras += disco(b[0], b[1], 21); delante += `<circle class="eje" cx="${f1(b[0])}" cy="${f1(b[1])}" r="3.200"/>`; }
   if (e.con === 'mancuerna') { delante += manc(x.m, e.gira ?? 0); }
   if (e.con === 'palanca') { medio += `<path class="pal" d="M${P(e.eje)}L${P(x.m)}"/>` + polea(e.eje); delante += `<path class="agarre" d="M${P(sum(x.m, [0, -6]))}L${P(sum(x.m, [0, 6]))}"/>`; }
+  if (e.con === 'volante') {
+    // Torre detrás del asiento y una palanca que gira a la altura del hombro, por fuera del brazo.
+    const d = uni([x.m[0] - e.eje[0], x.m[1] - e.eje[1]]), n = [d[1], -d[0]];
+    detras = torre(56, 60) + `<path class="pal" d="M56 ${e.eje[1]}L${P(e.eje)}"/>` + detras;
+    medio += `<path class="pal" d="M${P(e.eje)}L${P(sum(e.eje, n, 13))}L${P(sum(x.m, n, 13))}L${P(x.m)}"/>`;
+    delante += `<path class="agarre" d="M${P(sum(x.m, n, 5))}L${P(sum(x.m, n, -5))}"/>`;
+  }
   if (e.con === 'barraT' && e.yugo) {
     // Los agarres van por encima de la barra y los discos quedan en la punta, más bajos.
     const d = uni([x.m[0] - e.eje[0], x.m[1] - e.eje[1]]), q = sum(x.m, [-d[1], d[0]], 13), k = sum(q, d, 9), g = f1(Math.atan2(d[1], d[0]) * 180 / Math.PI);
@@ -247,7 +254,8 @@ export const POSTURAS = {
   'remo-mancuerna': { mueble: 'bancoR', con: 'mancuerna', A: { c: [84, 100], t: 74, p: [82, 176], p2: [64, 174], m: [128, 138], m2: [142, 134] }, B: { c: [84, 100], t: 72, p: [82, 176], p2: [64, 174], m: [104, 104], m2: [142, 134] } },
   'remo-polea': { polea: [176, 116], mueble: 'asiento', A: { c: [84, 138], t: 14, p: [148, 158], m: [142, 112] }, B: { c: [84, 138], t: -6, p: [148, 158], m: [100, 118] }, pie: -60 },
   'remo-maquina': hace({ c: [86, 136], t: 6, p: [126, 176] }, [140, 98], [104, 104], { mueble: 'asiento', con: 'palanca', eje: [160, 170] }),
-  'pullover-polea': { polea: [172, 16], A: { c: [80, 98], t: 28, p: [92, 176], m: [146, 38] }, B: { c: [82, 97], t: 20, p: [92, 176], m: [106, 104] } },
+  'pullover-maquina': hace(sentado, [106, 43], [125, 124], { mueble: 'silla', con: 'volante', eje: [87, 88], arco: 1 }),
+  'pullover-polea': { polea: [172, 16], arco: 1, A: { c: [80, 98], t: 28, p: [92, 176], m: [146, 38] }, B: { c: [82, 97], t: 20, p: [92, 176], m: [106, 104] } },
   'peso-muerto': { k: 0, con: 'barra', r: 25, A: { c: [72, 124], t: 62, p: [98, 176], m: [112, 154] }, B: { c: [96, 92.5], t: -2, p: [98, 176], m: [102, 99] } },
   hiperextensiones: { mueble: 'romana', pie: -48, A: { c: [106, 104], t: 128, p: [54, 164], m: [140, 116] }, B: { c: [106, 104], t: 42, p: [54, 164], m: [146, 84] } },
 
@@ -312,10 +320,18 @@ export function figura(ej, k, contenido = false) {
   const id = ej.uni ? ej.id.slice(0, -2) : ej.id, cual = [id, PARECIDO[ej.p[0]], 'curl-mancuernas'].find((x) => POSTURAS[x]);
   const e = ej.uni ? conUno(POSTURAS[cual], cual, ej.grupo === 'pierna') : POSTURAS[cual];
   const p = mez(e.A, { ...e.A, ...e.B }, k ?? e.k ?? 1);
+  if (e.arco) p.m = enArco(e, p, k ?? e.k ?? 1);
   const dentro = (e.v ? frente : perfil)(e, p, { p: ej.p, s: ej.s });
   return contenido ? dentro : `<svg class="fig" viewBox="0 0 200 200" aria-hidden="true">${dentro}</svg>`;
 }
 
+// Las manos giran alrededor del hombro con los brazos estirados. En línea recta se doblarían a medio camino.
+function enArco(e, p, k) {
+  const hombro = (q) => sum(q.c, [Math.sin(q.t * Math.PI / 180), -Math.cos(q.t * Math.PI / 180)], TORSO);
+  const [a, b] = [e.A, e.B].map((q) => { const r = res(q.m, hombro(q)); return [Math.atan2(r[1], r[0]), lar(r)]; });
+  const g = a[0] + (b[0] - a[0]) * k, l = a[1] + (b[1] - a[1]) * k;
+  return sum(hombro(p), [Math.cos(g), Math.sin(g)], l);
+}
 // Por dónde va el movimiento: sube en 1 s, aguanta y baja más despacio. Todos van a la vez, así no salta al repintar.
 export function fase(t) {
   const c = (t / 2600) % 1, x = c < 0.36 ? c / 0.36 : c < 0.44 ? 1 : c < 0.94 ? 1 - (c - 0.44) / 0.5 : 0;
