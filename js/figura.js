@@ -183,6 +183,12 @@ function equipo(e, x, p) {
   if (e.con === 'barraCadera') { const b = sum(x.c, x.f, 13); detras += disco(b[0], b[1], 21); delante += `<circle class="eje" cx="${f1(b[0])}" cy="${f1(b[1])}" r="3.200"/>`; }
   if (e.con === 'mancuerna') { delante += manc(x.m, e.gira ?? 0); }
   if (e.con === 'palanca') { medio += `<path class="pal" d="M${P(e.eje)}L${P(x.m)}"/>` + polea(e.eje); delante += `<path class="agarre" d="M${P(sum(x.m, [0, -6]))}L${P(sum(x.m, [0, 6]))}"/>`; }
+  if (e.con === 'barraT') {
+    // Un extremo apoyado en el suelo, detrás; los discos van delante de las manos y se ven de canto.
+    const d = uni([x.m[0] - e.eje[0], x.m[1] - e.eje[1]]), k = sum(x.m, d, 16), fin = sum(x.m, d, 30), g = f1(Math.atan2(d[1], d[0]) * 180 / Math.PI);
+    medio += `<path class="pal" d="M${P(e.eje)}L${P(fin)}"/>` + polea(e.eje);
+    delante += `<g transform="translate(${P(k)}) rotate(${g})"><rect class="dis" x="-4" y="-19" width="7" height="38" rx="2.500"/><rect class="dis" x="4" y="-19" width="7" height="38" rx="2.500"/></g><path class="agarre" d="M${P(sum(x.m, [-3, -4]))}L${P(sum(x.m, [3, 4]))}"/>`;
+  }
   if (e.con === 'rodillo') { const pie = x.pie; medio += `<path class="pal" d="M${P(e.eje)}L${P(pie)}"/>` + polea(e.eje); delante += `<circle class="cojr" cx="${f1(pie[0] + e.rod2[0])}" cy="${f1(pie[1] + e.rod2[1])}" r="6"/>`; }
   if (e.con === 'plataforma') { const n = uni([1, -1]), q = sum(x.pie, n, 7), t = nor(n); medio += `<path class="plat" d="M${P(sum(q, t, -26))}L${P(sum(q, t, 22))}"/>`; }
   if (e.con === 'rueda') { delante += `<circle class="dis" cx="${f1(x.m[0])}" cy="${f1(x.m[1] + 5)}" r="11"/><circle class="eje" cx="${f1(x.m[0])}" cy="${f1(x.m[1] + 5)}" r="3"/>`; }
@@ -230,6 +236,7 @@ export const POSTURAS = {
   'jalon-cerrado': hace({ c: [90, 138], t: -8, p: [130, 176] }, [97, 40], [101, 92], { mueble: 'asiento', polea: [104, 14] }),
   dominadas: { v: 'espalda', cuelga: 1, con: 'fija', codo: [0.6, 1], sinSuelo: 1, A: { y: 114, m: [38, -47] }, B: { y: 84, m: [38, -17] } },
   'remo-barra': hace(inclinado, [124, 132], [104, 104], { con: 'barra' }),
+  'remo-t': hace({ ...inclinado, t: 52 }, [122, 124], [108, 100], { con: 'barraT', eje: [22, 180] }),
   'remo-mancuerna': { mueble: 'bancoR', con: 'mancuerna', A: { c: [84, 100], t: 74, p: [82, 176], p2: [64, 174], m: [128, 138], m2: [142, 134] }, B: { c: [84, 100], t: 72, p: [82, 176], p2: [64, 174], m: [104, 104], m2: [142, 134] } },
   'remo-polea': { polea: [176, 116], mueble: 'asiento', A: { c: [84, 138], t: 14, p: [148, 158], m: [142, 112] }, B: { c: [84, 138], t: -6, p: [148, 158], m: [100, 118] }, pie: -60 },
   'remo-maquina': hace({ c: [86, 136], t: 6, p: [126, 176] }, [140, 98], [104, 104], { mueble: 'asiento', con: 'palanca', eje: [160, 170] }),
