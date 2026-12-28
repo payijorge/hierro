@@ -8,7 +8,7 @@ const HORA = 3600000;
 export function estadoInicial() {
   return {
     v: VERSION_DATOS, rutinas: copia(RUTINAS), rotacion: [...ROTACION], cola: [...ROTACION],
-    propios: [], sesiones: [], activa: null, pesos: [], notas: {},
+    propios: [], sesiones: [], activa: null, pesos: [], notas: {}, perfil: null, medidas: [],
     ajustes: { meta: 4, sonido: true, barra: 20, pesoMeta: null, mover: null, auto: false, cuenta: null }, ultimaCopia: null,
   };
 }
@@ -375,7 +375,8 @@ export function linea(estado, ejId, medida) {
 export function porSemanas(estado, ahora, n, medida) {
   return Array.from({ length: n }, (_, i) => {
     const t = sumarDias(inicioSemana(ahora), -7 * (n - 1 - i));
-    return { t, v: totales(estado, sesionesDeSemana(estado, t))[medida] };
+    const ses = sesionesDeSemana(estado, t);
+    return { t, v: medida === 'kcal' ? caloriasDe(estado, ses) : totales(estado, ses)[medida] };
   });
 }
 
@@ -395,6 +396,54 @@ export function ritmo(pesos, ahora) {
   if (t.length < 2) return null;
   const dias = diasEntre(t[0].t, t.at(-1).t);
   return dias < 7 ? null : Math.round(((t.at(-1).media - t[0].media) / dias) * 7 * 100) / 100;
+}
+
+/* ---------- Tu cuerpo y las calorías ---------- */
+// Todo sale de fórmulas publicadas. Se explican en la pantalla "Cómo se calcula" y en ESTADO.md.
+export const edadDe = (perfil, ms) => new Date(ms).getFullYear() - perfil.nace;
+// El peso de ese día: la tendencia más reciente hasta entonces o, si no hay, la primera que apuntó.
+export function pesoEn(estado, ms) {
+  const t = tendencia(estado.pesos);
+  return (t.filter((p) => p.t <= ms || !diasEntre(p.t, ms)).at(-1) ?? t[0])?.media ?? null;
+}
+const medidasEn = (estado, ms) => { const m = [...estado.medidas].sort((a, b) => a.t - b.t); return m.filter((x) => x.t <= ms || !diasEntre(x.t, ms)).at(-1) ?? m[0] ?? null; };
+// Gasto en reposo, kcal al día (Mifflin-St Jeor, 1990).
+export const reposo = (perfil, kg, ms) => 10 * kg + 6.25 * perfil.altura - 5 * edadDe(perfil, ms) + (perfil.sexo === 'mujer' ? -161 : 5);
+// % de grasa: con cinta métrica (Hodgdon y Beckett, 1984) o, si no hay medidas, por peso y altura (Deurenberg, 1991).
+export function grasaCon({ sexo, altura }, m) {
+  const mujer = sexo === 'mujer', d = m.cintura - m.cuello + (mujer ? m.cadera ?? NaN : 0);
+  if (!(d > 0)) return null;
+  const g = 495 / (mujer ? 1.29579 - 0.35004 * Math.log10(d) + 0.221 * Math.log10(altura) : 1.0324 - 0.19077 * Math.log10(d) + 0.15456 * Math.log10(altura)) - 450;
+  return g > 2 && g < 65 ? g : null;
+}
+export function composicion(estado, ms) {
+  const { perfil } = estado, kg = pesoEn(estado, ms);
+  if (!perfil || !kg) return null;
+  const m = medidasEn(estado, ms), cinta = m && grasaCon(perfil, m);
+  const porc = cinta ?? Math.min(60, Math.max(4, 1.2 * (kg / (perfil.altura / 100) ** 2) + 0.23 * edadDe(perfil, ms) - (perfil.sexo === 'mujer' ? 0 : 10.8) - 5.4));
+  return { kg, porc, cinta: cinta != null, grasa: (kg * porc) / 100, magra: kg * (1 - porc / 100), reposo: reposo(perfil, kg, ms) };
+}
+// Calorías de más por entrenar, sin las que se gastarían igual en reposo. Dos métodos: el resultado es el punto medio.
+export function calorias(estado, s) {
+  const c = composicion(estado, s.inicio), n = s.ejercicios.reduce((t, x) => t + cuentan(x.series), 0);
+  if (!c || !n) return null;
+  // Por si se deja abierto o se apunta todo al final: entre 1,5 y 6 minutos por serie, más 10 de margen.
+  const min = Math.min(n * 6 + 10, Math.max(n * 1.5, (s.fin - s.inicio) / 60000));
+  // 1. Tiempo: pesas con varios ejercicios, 3,5 MET (Compendium 2024, código 02054), menos su gasto en reposo.
+  const tiempo = Math.max(0, min * ((3.5 * 3.5 * c.kg) / 200 - c.reposo / 1440));
+  // 2. Kilos y cuerpo: ecuación de Lytle (2019), medida con 14 a 21 series. Con más o menos, en proporción.
+  const n0 = Math.min(21, Math.max(14, n)), k = n / n0;
+  const kilos = Math.max(0, k * (0.874 * estado.perfil.altura - 0.596 * edadDe(estado.perfil, s.inicio) - 1.016 * c.grasa + 1.638 * c.magra + 2.461 * (volumenSesion(estado, s) / k / 1000) - 110.742));
+  const de = (x) => Math.round(x / 10) * 10;
+  return { kcal: de((tiempo + kilos) / 2), min: de(Math.min(tiempo, kilos)), max: de(Math.max(tiempo, kilos)) };
+}
+export const caloriasDe = (estado, sesiones) => sesiones.reduce((t, s) => t + (calorias(estado, s)?.kcal ?? 0), 0);
+// Cómo ha ido cada medida, para la gráfica.
+export function evolucion(estado, que) {
+  return [...estado.medidas].sort((a, b) => a.t - b.t).map((m) => {
+    const c = composicion(estado, m.t), v = que === 'cintura' ? m.cintura : c?.cinta ? { grasa: c.porc, magra: c.magra }[que] : null;
+    return v == null ? null : { t: m.t, v: Math.round(v * 10) / 10 };
+  }).filter(Boolean);
 }
 
 /* ---------- Copias de seguridad y versiones ---------- */
@@ -442,6 +491,15 @@ function limpiarActiva(a) {
 }
 
 // Revisa datos guardados o importados. Lanza un error si no son de esta app.
+const entre2 = (x, a, b) => (Number.isFinite(x) && x >= a && x <= b ? x : null);
+const limpiarPerfil = (p) => {
+  const altura = entre2(p?.altura, 100, 250), nace = entre2(p?.nace, 1900, 2100);
+  return altura && nace && ['hombre', 'mujer'].includes(p.sexo) ? { sexo: p.sexo, altura, nace: Math.round(nace) } : null;
+};
+const limpiarMedida = (m) => {
+  const cintura = entre2(m?.cintura, 40, 250), cuello = entre2(m?.cuello, 20, 80), cadera = entre2(m?.cadera, 50, 250);
+  return m && fecha(m.t) && cintura && cuello ? { t: m.t, cintura, cuello, ...(cadera && { cadera }) } : null;
+};
 export function sanear(d) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.rutinas) || !Array.isArray(d.sesiones)) throw new Error('Este archivo no es una copia de la app.');
   if (d.v > VERSION_DATOS) throw new Error('La copia es de una versión más nueva de la app.');
@@ -461,6 +519,7 @@ export function sanear(d) {
     sesiones: d.sesiones.map(limpiarSesion).filter(Boolean),
     activa: limpiarActiva(d.activa),
     pesos: arr(d.pesos).filter((p) => p && fecha(p.t) && Number.isFinite(p.kg) && p.kg > 0 && p.kg < 500).map((p) => ({ t: p.t, kg: p.kg })),
+    perfil: limpiarPerfil(d.perfil), medidas: arr(d.medidas).map(limpiarMedida).filter(Boolean),
     notas: Object.fromEntries(Object.entries(d.notas ?? {}).map(([k, v]) => [k, texto(v, 300)]).filter(([, v]) => v)),
     ajustes: { meta: entero(aj.meta, 1, 7, 4), sonido: aj.sonido !== false, auto: aj.auto === true, cuenta: entero(aj.cuenta, 5, 3600, null), mover: typeof aj.mover === 'boolean' ? aj.mover : null, barra: Number.isFinite(aj.barra) && aj.barra >= 0 ? aj.barra : 20, pesoMeta: Number.isFinite(aj.pesoMeta) && aj.pesoMeta > 0 ? aj.pesoMeta : null },
     ultimaCopia: fecha(d.ultimaCopia),

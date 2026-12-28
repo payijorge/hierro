@@ -9,7 +9,7 @@ const CLAVE = 'hierro';
 const $ = (id) => document.getElementById(id);
 const vista = $('vista'), dialogo = $('dialogo');
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
-const ui = { medida: 'peso', todo: false, tecla: null, editando: null, busca: '', grupo: null, pest: 'tecnica', mes: 0, barras: 'kilos', rango: 7, cambios: null };
+const ui = { medida: 'peso', todo: false, tecla: null, editando: null, busca: '', grupo: null, pest: 'tecnica', mes: 0, barras: 'kilos', rango: 7, cuerpo: 'grasa', cambios: null };
 
 /* ---------- Guardado ---------- */
 let bloqueado = false;
@@ -67,7 +67,7 @@ function pintar() {
   if (ruta !== 'rutina') ui.editando = null;
   const v = {
     '': () => V.inicio(e, ui, ahora), entreno: () => e.activa && V.entreno(e, ui, ahora), fin: () => V.fin(e, ui, id, ahora),
-    recuperacion: () => V.recuperacion(e, ahora), logros: () => V.logros(e, ahora),
+    recuperacion: () => V.recuperacion(e, ahora), logros: () => V.logros(e, ahora), calorias: () => V.comoCalorias(e, ahora),
     rutinas: () => V.rutinas(e), rutina: () => V.rutina(e, ui, id), programa: () => V.programa(e, id), orden: () => V.orden(e),
     progreso: () => V.progreso(e, ui, id, ahora), sesion: () => V.sesion(e, id),
     ejercicios: () => V.ejercicios(e, ui), ejercicio: () => V.ejercicio(e, ui, id), ajustes: () => V.ajustes(e, ui, ahora),
@@ -537,6 +537,24 @@ const acciones = {
     e.ajustes.pesoMeta = n || null;
     cambio();
   },
+  perfil: async () => {
+    const kg = [...e.pesos].sort((a, b) => a.t - b.t).at(-1)?.kg;
+    const n = await esperar(V.pedirPerfil(e.perfil, kg), (v) => (v === 'si' ? { sexo: $('p-sexo').value, altura: L.leerNumero($('p-altura').value), nace: L.leerNumero($('p-nace').value), kg: L.leerNumero($('p-kg').value) } : null));
+    if (!n) return;
+    e.perfil = { sexo: n.sexo, altura: n.altura, nace: n.nace };
+    if (n.kg !== kg) e.pesos = [...e.pesos.filter((p) => L.diasEntre(p.t, Date.now())), { t: Date.now(), kg: n.kg }];
+    cambio();
+    avisar('Datos guardados');
+  },
+  medirse: async () => {
+    const m = await esperar(V.pedirMedidas(e.perfil, [...e.medidas].sort((a, b) => a.t - b.t).at(-1)), (v) => (v === 'si' ? Object.fromEntries(['cintura', 'cuello', 'cadera'].filter((k) => $('m-' + k)).map((k) => [k, L.leerNumero($('m-' + k).value)])) : null));
+    if (!m) return;
+    if (L.grasaCon(e.perfil, m) == null) return avisar('Esas medidas no cuadran. Repásalas.', 4000);
+    e.medidas = [...e.medidas.filter((p) => L.diasEntre(p.t, Date.now())), { t: Date.now(), ...m }];
+    cambio();
+  },
+  'borrar-medida': (d) => { e.medidas = e.medidas.filter((p) => p.t !== +d.t); cambio(); },
+  cuerpo: (d) => { ui.cuerpo = d.v; pintar(); },
   'borrar-peso': (d) => { e.pesos = e.pesos.filter((p) => p.t !== +d.t); cambio(); },
   numero: (d) => { const c = $('n-valor'); c.value = L.num(Math.max(0, Math.round(((L.leerNumero(c.value) ?? 75) + +d.s) * 10) / 10), 1); },
   meta: (d) => { e.ajustes.meta = +d.v; cambio(); },

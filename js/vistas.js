@@ -207,6 +207,22 @@ export function teclado(e, ui) {
 }
 export const descanso = (d, ahora) => html`<i class="barra"><i style="width:${Math.max(0, Math.min(100, ((d.fin - ahora) / d.total) * 100))}%"></i></i><button data-a="mas-descanso" data-s="-15" aria-label="Quitar 15 segundos">−15</button><div role="timer"><small>Descanso</small><b>${L.crono(d.fin - ahora)}</b></div><button data-a="mas-descanso" data-s="15" aria-label="Añadir 15 segundos">+15</button><button class="saltar" data-a="saltar">Saltar</button>`;
 
+// Calorías de un entreno. Sin sus datos no se inventa nada: se le piden.
+function tarjetaKcal(e, s) {
+  const c = L.calorias(e, s);
+  if (!c) return html`<section class="tarjeta kcal">${IC.llama}<div class="crece"><b>¿Cuántas calorías has gastado?</b><small>Hacen falta tu altura, tu año de nacimiento y tu peso.</small></div><button class="boton mini-b" data-a="perfil">Poner</button></section>`;
+  return html`<a class="tarjeta enlace kcal" href="#/calorias">${IC.llama}<div class="crece"><b class="grande">Unas ${L.num(c.kcal)} kcal</b><small>${c.min === c.max ? 'De más por entrenar' : `De más por entrenar, entre ${L.num(c.min)} y ${L.num(c.max)}`}</small></div>${IC.sigue}</a>`;
+}
+export function comoCalorias(e, ahora) {
+  const c = L.composicion(e, ahora);
+  return html`${cab('Cómo se calcula')}<p class="entrada">Sin una máscara que mida el aire que respiras no se puede saber exacto. Esto es una estimación con fórmulas de estudios publicados y tus datos.</p>
+    <section class="tarjeta"><h2>1. Por el tiempo</h2><p class="nota">El Compendio de Actividades Físicas de 2024 da a las pesas, con varios ejercicios de 8 a 15 repeticiones, 3,5 veces lo que gasta un cuerpo en reposo. Se aplica a tu peso y a lo que ha durado.</p></section>
+    <section class="tarjeta"><h2>2. Por los kilos y tu cuerpo</h2><p class="nota">Una ecuación hecha midiendo a gente mientras levantaba pesas (Lytle, 2019). Usa tu altura, tu edad, tu grasa, tu músculo y los kilos que has movido. Suele fallar unas 30 kcal arriba o abajo.</p></section>
+    <section class="tarjeta"><h2>Lo que ves</h2><p class="nota">El número grande es el punto medio. Los otros dos son lo que sale con cada método. Solo cuenta lo que gastas de más por entrenar, sin lo que habrías gastado igual sentado. Por eso sale menos que en muchos relojes.</p></section>
+    ${c && html`<section class="tarjeta"><h2>Con tus datos de hoy</h2><ul class="registros"><li><span class="crece">Peso (tendencia)</span><b>${L.num(c.kg, 1)} kg</b></li><li><span class="crece">Grasa ${c.cinta ? 'con cinta métrica' : 'por peso y altura'}</span><b>${L.num(c.porc, 0)} %</b></li><li><span class="crece">Gasto en reposo</span><b>${L.num(Math.round(c.reposo / 10) * 10)} kcal al día</b></li></ul><p class="nota">${c.cinta ? 'La cinta suele fallar 3 o 4 puntos. Sirve sobre todo para ver si sube o baja.' : 'Por peso y altura no se distingue músculo de grasa. Con la cintura y el cuello sale mejor.'}</p></section>`}
+    <button class="boton" data-a="perfil">${e.perfil ? 'Cambiar mis datos' : 'Poner mis datos'}</button>`;
+}
+
 export function fin(e, ui, id, ahora) {
   const s = e.sesiones.find((x) => x.id === id);
   if (!s) return null;
@@ -218,6 +234,7 @@ export function fin(e, ui, id, ahora) {
     <div class="mapa-grande enciende">${mapa(L.seriesPorMusculo(e, s.ejercicios))}</div>
     <dl class="cifras fila-cifras"><div><dt>Tiempo</dt><dd>${L.duracion(r.ms)}</dd></div><div><dt>Volumen</dt><dd>${L.num(r.kilos)} kg</dd></div><div><dt>Series</dt><dd>${r.series}</dd></div></dl>
     ${dif !== null && html`<p class="compara">${dif === 0 ? 'Mismo volumen que la última vez.' : html`<b class="${dif > 0 ? 'bien' : ''}">${dif > 0 ? '+' : '−'}${Math.abs(dif)} %</b> de volumen que la última vez.`}</p>`}
+    ${tarjetaKcal(e, s)}
     <section class="tarjeta subida">${emblema(c.rango, c.nivel, 72)}<div class="crece"><b>${sube ? `Subes al nivel ${c.nivel}` : `Nivel ${c.nivel}, ${c.rango.nombre}`}</b><i class="barra"><i class="crecebarra" style="--de:${sube ? 0 : Math.round((antes.tiene / antes.pide) * 100)}%;width:${Math.round((c.tiene / c.pide) * 100)}%"></i></i><small>+${gana} de experiencia</small></div></section>
     ${r.records.length > 0 && html`<section class="tarjeta"><h2>${plural(r.records.length, 'récord nuevo', 'récords nuevos')}</h2><ul class="records">${r.records.map((x) => html`<li>${mini(L.buscarEjercicio(e, x.id))}<span class="crece">${x.nombre}<small>antes ${L.textoSerie(x.tipo, x.antes)}</small></span><b>${L.textoSerie(x.tipo, x.serie)}</b></li>`)}</ul></section>`}
     ${ui.cambios && html`<section class="tarjeta"><h2>Has cambiado la rutina</h2><p class="nota">¿Quieres que ${ui.cambios.nombre} se quede como la has hecho hoy?</p><button class="boton" data-a="guardar-cambios">Guardar en la rutina</button></section>`}
@@ -324,16 +341,16 @@ function general(e, ui, ahora) {
   const t = L.totales(e, ses);
   // El mes en curso se compara con los mismos días del mes anterior.
   const dias = L.diasEntre(d, Math.min(ahora, h)), pd = L.inicioMes(ahora, ui.mes - 1);
-  const a = L.totales(e, L.entre(e, pd, ui.mes === 0 ? Math.min(d, L.sumarDias(pd, dias + 1)) : d));
+  const antes = L.entre(e, pd, ui.mes === 0 ? Math.min(d, L.sumarDias(pd, dias + 1)) : d), a = L.totales(e, antes), kcal = L.caloriasDe(e, ses);
   const primero = (new Date(d).getDay() + 6) % 7, nd = L.diasEntre(d, h), porDia = new Map(ses.map((s) => [new Date(s.inicio).getDate(), s]));
   const cuadro = (r, v, x, y) => { const p = delta(x, y); return html`<div><dt>${r}</dt><dd>${v}</dd>${p !== null && html`<small class="${p > 0 ? 'bien' : ''}">${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)} %</small>`}</div>`; };
   const sem = L.porSemanas(e, ahora, 12, ui.barras);
   const ids = [...new Set([...e.sesiones].sort((x, y) => y.inicio - x.inicio).flatMap((s) => s.ejercicios.map((x) => x.ej)))];
   return html`<section class="tarjeta"><div class="titulo mes"><button class="redondo" data-a="mes" data-s="-1" aria-label="Mes anterior">${IC.atras}</button><h2>${nombreMes(d)}</h2><button class="redondo" data-a="mes" data-s="1" aria-label="Mes siguiente" ${si(ui.mes >= 0, 'disabled')}>${IC.sigue}</button></div>
       <div class="calendario">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((x) => html`<span>${x}</span>`)}${Array.from({ length: primero }, () => html`<i></i>`)}${Array.from({ length: nd }, (_, i) => { const s = porDia.get(i + 1), hoy = L.sumarDias(d, i) === L.inicioDia(ahora); return s ? html`<a href="#/sesion/${s.id}" class="${hoy ? 'hoy' : ''}" aria-label="${i + 1}: ${s.nombre}">${i + 1}</a>` : html`<b class="${hoy ? 'hoy' : ''}">${i + 1}</b>`; })}</div></section>
-    <dl class="cuadros">${cuadro('Entrenos', t.entrenos, t.entrenos, a.entrenos)}${cuadro('Volumen', L.compacto(t.kilos), t.kilos, a.kilos)}${cuadro('Series', t.series, t.series, a.series)}${cuadro('Tiempo', L.duracion(t.minutos * 60000), t.minutos, a.minutos)}</dl>
+    <dl class="cuadros">${cuadro('Entrenos', t.entrenos, t.entrenos, a.entrenos)}${cuadro('Volumen', L.compacto(t.kilos), t.kilos, a.kilos)}${cuadro('Series', t.series, t.series, a.series)}${cuadro('Tiempo', L.duracion(t.minutos * 60000), t.minutos, a.minutos)}${e.perfil && kcal > 0 && cuadro('Calorías entrenando, más o menos', `${L.num(kcal)} kcal`, kcal, L.caloriasDe(e, antes))}</dl>
     ${a.entrenos > 0 && html`<p class="nota">Comparado con ${ui.mes === 0 ? 'los mismos días del mes anterior' : 'el mes anterior'}.</p>`}
-    <section class="tarjeta"><h2>Por semana</h2>${chips('barras', [['kilos', 'Volumen'], ['series', 'Series'], ['entrenos', 'Entrenos'], ['minutos', 'Minutos']], ui.barras, 'Qué se mide')}${barras(sem, ui.barras)}</section>
+    <section class="tarjeta"><h2>Por semana</h2>${chips('barras', [['kilos', 'Volumen'], ['series', 'Series'], ['entrenos', 'Entrenos'], ['minutos', 'Minutos'], ...(e.perfil && e.pesos.length ? [['kcal', 'Calorías']] : [])], ui.barras, 'Qué se mide')}${barras(sem, ui.barras)}</section>
     <section><div class="titulo"><h2>Tus ejercicios</h2></div>${ids.length ? html`<ul class="tarjeta lista-ej">${ids.map((id) => { const ej = L.buscarEjercicio(e, id), sin = L.historial(e, id).every((x) => x.series.every((s) => !s.kg)), l = L.linea(e, id, sin ? 'reps' : ej.tipo === 'corporal' ? 'peso' : 'fuerza'); if (!l.puntos.length) return ''; const p = delta(l.puntos.at(-1).v, l.puntos[0].v); return html`<li><a href="#/ejercicio/${encodeURIComponent(id)}" data-pest="progreso">${mini(ej)}<span class="crece">${ej.nombre}<small class="${p > 0 ? 'bien' : ''}">${l.puntos.length < 2 ? 'un entreno' : p === 0 || p === null ? 'igual que al empezar' : `${p > 0 ? '+' : '−'}${Math.abs(p)} % desde el principio`}</small></span>${chispa(l.puntos.map((x) => x.v))}</a></li>`; })}</ul>` : html`<p class="vacio">Aquí verás cuánto subes en cada ejercicio. Aparece con tu primer entreno.</p>`}</section>`;
 }
 function musculos(e, ui, ahora) {
@@ -355,7 +372,29 @@ function corporal(e, ui, ahora) {
       <dl class="cuadros"><div><dt>Ritmo</dt><dd>${r === null ? '–' : `${r > 0 ? '+' : r < 0 ? '−' : ''}${L.num(Math.abs(r))} kg`}</dd><small>${r === null ? 'faltan días' : 'por semana'}</small></div><div><dt>Desde el inicio</dt><dd>${u.media === t[0].media ? '0' : `${u.media > t[0].media ? '+' : '−'}${L.num(Math.abs(u.media - t[0].media), 1)}`} kg</dd></div><div><dt>Objetivo</dt><dd>${meta ? `${L.num(meta, 1)} kg` : '–'}</dd>${meta && html`<small>${Math.abs(u.media - meta) < 0.1 ? 'conseguido' : `faltan ${L.num(Math.abs(u.media - meta), 1)} kg`}</small>`}</div></dl>`
     : html`<p class="vacio">Pésate siempre igual: por la mañana y antes de desayunar. La app suaviza los altibajos y te enseña si bajas de verdad.</p>`}
     <button class="boton principal" data-a="pesarse">Apuntar peso</button><button class="boton" data-a="peso-meta">${meta ? 'Cambiar objetivo' : 'Poner un objetivo'}</button>
+    ${composicionDe(e, ui, ahora)}
     ${t.length > 0 && html`<section class="tarjeta"><h2>Registros</h2><ul class="registros">${[...t].reverse().slice(0, 30).map((p) => html`<li><span class="crece">${fechaLarga(p.t)}</span><b>${L.num(p.kg, 1)} kg</b><button class="redondo" data-a="borrar-peso" data-t="${p.t}" aria-label="Borrar ${L.num(p.kg, 1)} kg del ${fechaCorta(p.t)}">${IC.quitar}</button></li>`)}</ul></section>`}`;
+}
+// Grasa y músculo: lo que la báscula sola no dice.
+function composicionDe(e, ui, ahora) {
+  const c = L.composicion(e, ahora), m = [...e.medidas].sort((a, b) => a.t - b.t);
+  if (!e.perfil) return html`<section class="tarjeta"><h2>Grasa y músculo</h2><p class="nota">Con tu altura y tu año de nacimiento, la app calcula cuánto es grasa, cuánto gastas al día en reposo y las calorías de cada entreno.</p><button class="boton" data-a="perfil">Poner mis datos</button></section>`;
+  if (!c) return html`<section class="tarjeta"><h2>Grasa y músculo</h2><p class="nota">Falta tu peso. Apúntalo y saldrá aquí.</p></section>`;
+  const l = L.evolucion(e, ui.cuerpo), una = { grasa: '%', magra: 'kg', cintura: 'cm' }[ui.cuerpo], i = m[0], f = m.at(-1), con = m.length > 1 && [L.composicion(e, i.t), L.composicion(e, f.t)];
+  const cambio = (x, u) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${L.num(Math.abs(x), 1)} ${u}`;
+  return html`<section class="tarjeta"><div class="titulo"><h2>Grasa y músculo</h2><a class="accion" href="#/calorias">Cómo se calcula</a></div>
+      <dl class="cifras fila-cifras"><div><dt>Grasa</dt><dd>${L.num(c.porc, 0)} %</dd></div><div><dt>Sin grasa</dt><dd>${L.num(c.magra, 1)} kg</dd></div><div><dt>En reposo</dt><dd>${L.num(Math.round(c.reposo / 10) * 10)} kcal</dd></div></dl>
+      ${m.length > 1 && html`${chips('cuerpo', [['grasa', 'Grasa'], ['magra', 'Sin grasa'], ['cintura', 'Cintura']], ui.cuerpo, 'Qué se mide')}${l.length > 1 ? evolucionSvg(l, una) : ''}${con[0].cinta && con[1].cinta && html`<p class="nota">Desde la primera vez: ${cambio(con[1].grasa - con[0].grasa, 'kg')} de grasa, ${cambio(con[1].magra - con[0].magra, 'kg')} de lo demás y ${cambio(f.cintura - i.cintura, 'cm')} de cintura.</p>`}`}
+      <p class="nota">${!c.cinta ? 'Calculado por peso y altura. Mídete la cintura y el cuello y saldrá mejor.' : m.length < 2 ? 'Vuelve a medirte en unas semanas y verás cómo cambia.' : `Última medida: ${L.haceCuanto(f.t, ahora)}.`}</p>
+      <button class="boton" data-a="medirse">Apuntar medidas</button></section>
+    ${m.length > 0 && html`<section class="tarjeta"><h2>Medidas</h2><ul class="registros">${[...m].reverse().slice(0, 20).map((p) => html`<li><span class="crece">${fechaCorta(p.t)}<small>Cuello ${L.num(p.cuello, 1)}${p.cadera && `, cadera ${L.num(p.cadera, 1)}`}</small></span><b>Cintura ${L.num(p.cintura, 1)} cm</b><button class="redondo" data-a="borrar-medida" data-t="${p.t}" aria-label="Borrar las medidas del ${fechaCorta(p.t)}">${IC.quitar}</button></li>`)}</ul></section>`}`;
+}
+// Gráfica sencilla: la pantalla ya tiene la del peso, que es la que se toca.
+function evolucionSvg(p, unidad) {
+  const w = 340, h = 150, x0 = 38, y1 = h - 24, vs = p.map((q) => q.v), t = marcas(Math.min(...vs), Math.max(...vs));
+  const X = (q) => x0 + 10 + ((q.t - p[0].t) / (p.at(-1).t - p[0].t || 1)) * (w - x0 - 22), Y = (v) => y1 - ((v - t[0]) / (t.at(-1) - t[0])) * (y1 - 14);
+  return html`<svg class="grafica" viewBox="0 0 ${w} ${h}" role="img" aria-label="De ${L.num(p[0].v, 1)} a ${L.num(p.at(-1).v, 1)} ${unidad} en ${p.length} medidas">${t.map((v) => html`<line class="reja" x1="${x0}" x2="${w}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ejey" x="${x0 - 6}" y="${Y(v) + 4}">${L.num(v)}</text>`)}
+    <polyline class="trazo" points="${p.map((q) => `${X(q).toFixed(1)},${Y(q.v).toFixed(1)}`).join(' ')}"/>${p.map((q) => html`<circle class="punto" cx="${X(q).toFixed(1)}" cy="${Y(q.v).toFixed(1)}" r="4"/>`)}<text class="ejex ini" x="${x0}" y="${h - 5}">${fechaCorta(p[0].t)}</text><text class="ejex fin" x="${w}" y="${h - 5}">${fechaCorta(p.at(-1).t)}</text></svg>`;
 }
 function listado(e, ui, ahora) {
   const o = [...e.sesiones].sort((a, b) => b.inicio - a.inicio), l = ui.todo ? o : o.slice(0, 12);
@@ -366,7 +405,7 @@ export function sesion(e, id) {
   if (!s) return null;
   const r = L.resumen(e, s);
   return html`${cab(s.nombre)}<p class="nota">${fechaLarga(s.inicio)}</p><div class="mapa-grande">${mapa(L.seriesPorMusculo(e, s.ejercicios))}</div>
-    <dl class="cifras fila-cifras"><div><dt>Tiempo</dt><dd>${L.duracion(r.ms)}</dd></div><div><dt>Volumen</dt><dd>${L.num(r.kilos)} kg</dd></div><div><dt>Récords</dt><dd>${r.records.length}</dd></div></dl>
+    <dl class="cifras fila-cifras"><div><dt>Tiempo</dt><dd>${L.duracion(r.ms)}</dd></div><div><dt>Volumen</dt><dd>${L.num(r.kilos)} kg</dd></div><div><dt>Récords</dt><dd>${r.records.length}</dd></div></dl>${tarjetaKcal(e, s)}
     ${s.ejercicios.map((x) => { const ej = L.buscarEjercicio(e, x.ej); return html`<section class="tarjeta"><a class="linea" href="#/ejercicio/${encodeURIComponent(x.ej)}">${mini(ej)}<h2 class="crece">${ej.nombre}</h2></a><ol class="series-hechas">${seriesHechas(ej.tipo, x.series)}</ol></section>`; })}
     <button class="boton" data-a="corregir" data-id="${id}">Corregir</button><button class="texto peligro" data-a="borrar-sesion" data-id="${id}">Borrar entreno</button>`;
 }
@@ -380,6 +419,8 @@ export function logros(e, ahora) {
 }
 export function ajustes(e, ui, ahora) {
   return html`${cab('Ajustes')}
+    <h3 class="apartado">Tú</h3>
+    <section class="tarjeta"><h2>Tus datos</h2><p class="nota">${e.perfil ? `${mayus(e.perfil.sexo)}, ${L.num(e.perfil.altura)} cm, ${L.edadDe(e.perfil, ahora)} años${e.pesos.length ? ` y ${L.num(L.pesoEn(e, ahora), 1)} kg` : ''}.` : 'Para calcular las calorías de cada entreno y cómo cambia tu cuerpo.'} Se quedan en este móvil.</p><button class="boton" data-a="perfil">${e.perfil ? 'Cambiar' : 'Poner mis datos'}</button></section>
     <h3 class="apartado">Entreno</h3>
     <section class="tarjeta"><h2>Entrenos por semana</h2>${chips('meta', [2, 3, 4, 5, 6].map((n) => [n, n]), e.ajustes.meta, 'Meta semanal')}</section>
     <section class="tarjeta"><h2>Peso de la barra</h2><p class="nota">Para calcular los discos y el calentamiento.</p>${chips('barra', [[20, '20 kg'], [15, '15 kg'], [10, '10 kg']], e.ajustes.barra, 'Peso de la barra')}</section>
@@ -408,7 +449,7 @@ function marcas(min, max, cero) {
   for (let y = Math.floor(min / paso) * paso; ; y += paso) { t.push(Math.round(y * 100) / 100); if (y >= max - 1e-9) break; }
   return t;
 }
-const UNI = { kilos: 'kg', series: 'series', entrenos: 'entrenos', minutos: 'min' };
+const UNI = { kilos: 'kg', series: 'series', entrenos: 'entrenos', minutos: 'min', kcal: 'kcal' };
 function barras(d, medida) {
   const w = 340, h = 172, x0 = 38, y1 = h - 22, t = marcas(0, Math.max(1, ...d.map((x) => x.v)), true), Y = (v) => y1 - (v / t.at(-1)) * (y1 - 8), col = (w - x0) / d.length, u = d.length - 1;
   const eje = (v) => (v >= 10000 ? `${L.num(v / 1000, 1)}K` : L.num(v));
@@ -467,6 +508,15 @@ export function escalera(x) {
     <button class="boton principal" value="si">${x.esc ? 'Cambiar' : 'Poner escalera'}</button>${x.esc && html`<button class="boton" value="quitar">Quitar escalera</button>`}<button class="boton" value="">Cancelar</button></form>`;
 }
 export const pedirNumero = (o) => html`<form method="dialog"><h2>${o.titulo}</h2>${o.texto && html`<p class="nota">${o.texto}</p>`}<div class="numero"><button type="button" data-a="numero" data-s="-0.1" aria-label="Bajar">${IC.menos}</button><label><input id="n-valor" type="text" inputmode="decimal" autocomplete="off" value="${L.num(o.valor, 1)}" placeholder="0" aria-label="${o.titulo}"><span>kg</span></label><button type="button" data-a="numero" data-s="0.1" aria-label="Subir">${IC.mas}</button></div><button class="boton principal" value="si">Guardar</button>${o.quitar && html`<button class="boton" value="quitar">${o.quitar}</button>`}</form>`;
+// Datos del cuerpo. El navegador no deja aceptar si falta algo o no cuadra.
+const casilla = (id, rotulo, valor, patron, ayuda, pide = true) => html`<label class="campo">${rotulo}<input id="${id}" type="text" inputmode="decimal" autocomplete="off" pattern="${patron}" title="${ayuda}" placeholder="${ayuda}" value="${valor == null ? '' : String(valor).replace('.', ',')}" ${pide && crudo('required')}></label>`;
+export const pedirPerfil = (p, kg) => html`<form method="dialog"><h2>Tus datos</h2><p class="nota">Solo se guardan en este móvil.</p>
+  <label class="campo">Sexo (las fórmulas cambian)<select id="p-sexo" required><option value="">Elige</option>${[['hombre', 'Hombre'], ['mujer', 'Mujer']].map(([v, t]) => html`<option value="${v}" ${si(p?.sexo === v, 'selected')}>${t}</option>`)}</select></label>
+  ${casilla('p-altura', 'Altura (cm)', p?.altura, '1[0-9]{2}|2[0-4][0-9]', 'En centímetros: 175')}${casilla('p-nace', 'Año de nacimiento', p?.nace, '19[2-9][0-9]|20[01][0-9]', 'Los cuatro números: 1995')}${casilla('p-kg', 'Peso (kg)', kg, '[2-9][0-9]([.,][0-9])?|[1-3][0-9]{2}([.,][0-9])?', 'Por ejemplo: 78,5')}
+  <button class="boton principal" value="si">Guardar</button><button class="boton" value="" formnovalidate>Cancelar</button></form>`;
+export const pedirMedidas = (p, m) => html`<form method="dialog"><h2>Apuntar medidas</h2><p class="nota">Con una cinta métrica, de pie y sin meter tripa. La cintura, a la altura del ombligo; el cuello, justo debajo de la nuez${p.sexo === 'mujer' && '; la cadera, por lo más ancho'}. Mejor siempre a la misma hora.</p>
+  ${casilla('m-cintura', 'Cintura (cm)', m?.cintura, '[4-9][0-9]([.,][0-9])?|1[0-9]{2}([.,][0-9])?', 'Por ejemplo: 86,5')}${casilla('m-cuello', 'Cuello (cm)', m?.cuello, '[2-7][0-9]([.,][0-9])?', 'Por ejemplo: 39')}${p.sexo === 'mujer' && casilla('m-cadera', 'Cadera (cm)', m?.cadera, '[5-9][0-9]([.,][0-9])?|1[0-9]{2}([.,][0-9])?', 'Por ejemplo: 98')}
+  <button class="boton principal" value="si">Guardar</button><button class="boton" value="" formnovalidate>Cancelar</button></form>`;
 export const pedirTexto = (o) => html`<form method="dialog"><h2>${o.titulo}</h2><p class="nota">${o.texto}</p><textarea id="n-texto" rows="4" maxlength="300" aria-label="${o.titulo}">${o.valor}</textarea><button class="boton principal" value="si">Guardar</button></form>`;
 const COLOR = { 25: ['#d13b40', 92], 20: ['#3f7fd6', 92], 15: ['#d9a514', 82], 10: ['#1c8a55', 70], 5: ['#e8e6e1', 54], 2.5: ['#565b66', 44], 1.25: ['#9aa0aa', 34] };
 export function discos(kg, barra) {
