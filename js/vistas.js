@@ -96,8 +96,8 @@ export function inicio(e, ui, ahora) {
       })}</ol></section>
     <a class="tarjeta enlace" href="#/recuperacion">
       <div class="titulo"><h2>Recuperación</h2>${IC.sigue}</div>
-      <div class="recu">${crudo(cuerpo(f))}<div>${calientes.length ? html`<p>${calientes[0][1] > 0.5 ? html`<b>${MUSCULOS[calientes[0][0]].nombre}</b> sigue al rojo.` : 'Casi todo frío: puedes darle a lo que quieras.'}</p>
-        <ul class="lista-calor">${calientes.slice(0, 4).map(([m, v]) => html`<li><span>${MUSCULOS[m].nombre}</span><b>${Math.round((1 - v) * 100)} %</b></li>`)}</ul>` : html`<p>Todo frío y descansado. Lo que entrenes se pondrá al rojo y se irá enfriando con los días.</p>`}</div></div></a>
+      <div class="recu">${crudo(cuerpo(f))}<div>${calientes.length ? html`<p>${calientes[0][1] > 0.5 ? html`<b>${MUSCULOS[calientes[0][0]].nombre}</b> sigue cansado.` : 'Casi todo descansado: puedes darle a lo que quieras.'}</p>
+        <ul class="lista-calor">${calientes.slice(0, 4).map(([m, v]) => html`<li><span>${MUSCULOS[m].nombre}</span><b>${Math.round((1 - v) * 100)} %</b></li>`)}</ul>` : html`<p>Todo descansado. Lo que entrenes se irá encendiendo, de azul a rosa, y se apagará con los días.</p>`}</div></div></a>
     ${e.rutinas.length > 0 && html`<section><div class="titulo"><h2>O sigue una rutina</h2></div><div class="carril">
       ${e.rutinas.map((x) => {
         const s = L.seriesPorMusculo(e, x.ejercicios), d = L.descansado(f, Object.keys(s).filter((m) => s[m] >= 3));
@@ -124,7 +124,7 @@ export function recuperacion(e, ahora) {
   const f = L.fatiga(e, ahora);
   const orden = Object.entries(f).sort((a, b) => b[1] - a[1]);
   return html`${cab('Recuperación')}
-    <div class="mapa-grande">${crudo(cuerpo(f, { etiqueta: 'Mapa de músculos cansados' }))}</div>${escalaCalor('Descansado', 'Al rojo')}
+    <div class="mapa-grande">${crudo(cuerpo(f, { etiqueta: 'Mapa de músculos cansados' }))}</div>${escalaCalor('Descansado', 'Cansado')}
     <p class="nota">Estimación según las series que has hecho y las horas que han pasado. Si algo te duele, hazte caso a ti.</p>
     <ul class="medidores">${orden.map(([m, v]) => html`<li><span class="crece">${MUSCULOS[m].nombre}</span><i class="barra"><i class="${v > 0.5 ? 'caliente' : ''}" style="width:${Math.round((1 - v) * 100)}%"></i></i><b>${Math.round((1 - v) * 100)} %</b></li>`)}</ul>`;
 }
@@ -465,7 +465,7 @@ export function grafica(d) {
   const pt = p.map((q) => [X(q).toFixed(1), Y(q.v).toFixed(1)]), u = pt.at(-1), ln = pt.map((q) => q.join()).join(' ');
   return html`<div class="lectura" id="lectura" aria-live="polite">${lectura(d.unidad, p.at(-1))}</div>
     <svg class="grafica toca" id="grafica" tabindex="0" viewBox="0 0 ${w} ${h}" role="img" data-unidad="${d.unidad}" data-p="${JSON.stringify(p.map((q, i) => ({ t: q.t, v: q.v, mejor: q.mejor, x: +pt[i][0], y: +pt[i][1] })))}" aria-label="De ${L.num(p[0].v)} a ${L.num(p.at(-1).v)} ${d.unidad} en ${p.length} registros">
-      <defs><linearGradient id="fundido" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a1f" stop-opacity=".32"/><stop offset="1" stop-color="#ff6a1f" stop-opacity="0"/></linearGradient></defs>
+      <defs><linearGradient id="fundido" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6db8ff" stop-opacity=".32"/><stop offset="1" stop-color="#6db8ff" stop-opacity="0"/></linearGradient></defs>
       ${t.map((v) => html`<line class="reja" x1="${x0}" x2="${w}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ejey" x="${x0 - 6}" y="${Y(v) + 4}">${v >= 10000 ? `${L.num(v / 1000, 1)}K` : L.num(v)}</text>`)}
       ${d.meta && html`<line class="meta" x1="${x0}" x2="${w}" y1="${Y(d.meta)}" y2="${Y(d.meta)}"/><text class="ejex fin" x="${w}" y="${Y(d.meta) - 5}">Objetivo ${L.num(d.meta, 1)}</text>`}
       <polygon fill="url(#fundido)" points="${pt[0][0]},${y1} ${ln} ${u[0]},${y1}"/>

@@ -1,5 +1,5 @@
 // Mapa del cuerpo por delante y por detrás. Dibujo propio: cada mitad derecha se refleja.
-// El calor va de 0 (hierro frío) a 1 (al rojo).
+// El calor va de 0 (descansado, gris azulado) a 1 (cansado, coral), pasando por azul, lila y rosa.
 
 const SILUETA = 'M100 50 L110 51 C110 66 118 73 139 77 C158 77 170 91 169 109 C173 123 176 139 174 154 C182 170 184 192 180 212 C185 221 186 236 181 245 C175 249 169 241 168 231 C167 225 167 219 167 213 C159 196 151 180 151 160 C147 148 145 134 144 119 C141 135 136 150 134 166 C134 180 140 191 142 206 C152 228 154 268 146 302 C144 311 144 318 145 326 C148 347 143 371 136 393 C135 403 137 410 143 419 C146 427 140 430 130 430 L116 430 C112 424 116 412 117 402 C112 384 105 364 106 344 C106 332 109 322 108 312 C104 290 101 250 101 226 L100 226 Z';
 
@@ -40,7 +40,7 @@ const DETRAS = [
   ['gemelo', 'M127 327 C130 318 140 319 143.500 328 C147 345 142 362 134.500 374 C129 363 126 345 127 327Z'],
 ];
 
-const COLORES = [[74, 77, 84], [122, 44, 26], [214, 62, 22], [255, 122, 26], [255, 208, 112]];
+const COLORES = [[81, 98, 122], [79, 134, 198], [127, 139, 240], [224, 127, 196], [255, 154, 138]];
 export function color(calor) {
   const x = Math.min(1, Math.max(0, calor || 0)) * (COLORES.length - 1);
   const i = Math.min(COLORES.length - 2, Math.floor(x));
