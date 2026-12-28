@@ -1,6 +1,6 @@
 // Guarda la app en el móvil para que abra al instante y sin internet.
 // IMPORTANTE: subir VERSION en cada cambio; si no, el móvil sigue con la versión vieja.
-const VERSION = 'hierro-14';
+const VERSION = 'hierro-15';
 const ARCHIVOS = [
   './',
   './index.html',
@@ -12,9 +12,9 @@ const ARCHIVOS = [
   './js/datos.js',
   './js/cuerpo.js',
   './js/figura.js',
-  './iconos/icono-192.png',
-  './iconos/icono-512.png',
-  './iconos/icono-maskable.png',
+  './iconos/vulcano-192.png',
+  './iconos/vulcano-512.png',
+  './iconos/vulcano-maskable.png',
 ];
 
 self.addEventListener('install', (e) => {

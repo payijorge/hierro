@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Hierro",
-  "short_name": "Hierro",
-  "description": "Entrenos, rutinas y progreso en el gimnasio.",
+  "name": "Vulcano",
+  "short_name": "Vulcano",
+  "description": "Forja tu cuerpo: entrenos, rutinas y progreso.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
@@ -11,8 +11,8 @@
   "background_color": "#0d0d0f",
   "theme_color": "#0d0d0f",
   "icons": [
-    { "src": "iconos/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "iconos/icono-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "iconos/vulcano-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "iconos/vulcano-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "iconos/vulcano-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

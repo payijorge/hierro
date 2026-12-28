@@ -4,6 +4,7 @@ import * as L from './logica.js';
 import * as V from './vistas.js';
 import { animar } from './figura.js';
 
+// La app se llamó Hierro: la clave y las versiones siguen con ese nombre para no perder los entrenos.
 const CLAVE = 'hierro';
 const $ = (id) => document.getElementById(id);
 const vista = $('vista'), dialogo = $('dialogo');
@@ -352,7 +353,7 @@ async function editarNota(ej) {
 function exportar() {
   const h = new Date(), dd = (n) => String(n).padStart(2, '0');
   const url = URL.createObjectURL(new Blob([JSON.stringify({ ...e, ultimaCopia: Date.now() })], { type: 'application/json' }));
-  Object.assign(document.createElement('a'), { href: url, download: `hierro-${h.getFullYear()}-${dd(h.getMonth() + 1)}-${dd(h.getDate())}.json` }).click();
+  Object.assign(document.createElement('a'), { href: url, download: `vulcano-${h.getFullYear()}-${dd(h.getMonth() + 1)}-${dd(h.getDate())}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
   e.ultimaCopia = Date.now();
   cambio();

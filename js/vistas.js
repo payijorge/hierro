@@ -385,7 +385,7 @@ export function ajustes(e, ui, ahora) {
     <section class="tarjeta"><h2>Dibujos de los ejercicios</h2>${chips('mover', [[true, 'En movimiento'], [false, 'Quietos']], ui.mueve, 'Dibujos')}</section>
     <section class="tarjeta"><h2>Copia de seguridad</h2><p class="nota">Tus datos solo están en este móvil. Guarda una copia de vez en cuando por si lo pierdes o lo cambias. ${e.ultimaCopia ? `Última copia: ${L.haceCuanto(e.ultimaCopia, ahora)}.` : 'Todavía no has guardado ninguna.'}</p>
       <button class="boton" data-a="exportar">Guardar copia</button><label class="boton">Recuperar copia<input class="oculto" type="file" accept=".json,application/json" data-c="importar"></label></section>
-    <p class="nota centro" id="version"></p>`;
+    <div class="marca"><img src="iconos/vulcano-192.png" width="96" height="96" alt=""><b>Vulcano</b><small>Dios del fuego y la forja</small><small id="version"></small></div>`;
 }
 
 /* ---------- Gráficas ---------- */
