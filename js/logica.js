@@ -1,0 +1,387 @@
+// Cálculos puros: sin pantalla ni almacenamiento. Se prueban con `node --test`.
+import { EJERCICIOS, RUTINAS, ROTACION, TIPOS, GRUPOS, MUSCULOS, RANGOS, LOGROS } from './datos.js';
+
+export const VERSION_DATOS = 2;
+const copia = (x) => JSON.parse(JSON.stringify(x));
+const HORA = 3600000;
+
+export function estadoInicial() {
+  return {
+    v: VERSION_DATOS, rutinas: copia(RUTINAS), rotacion: [...ROTACION], cola: [...ROTACION],
+    propios: [], sesiones: [], activa: null, pesos: [], notas: {},
+    ajustes: { meta: 4, sonido: true, barra: 20, pesoMeta: null }, ultimaCopia: null,
+  };
+}
+
+/* ---------- Números y fechas ---------- */
+export function leerNumero(texto) {
+  const limpio = String(texto ?? '').trim().replace(',', '.');
+  if (!/^\d+(\.\d*)?$|^\.\d+$/.test(limpio)) return null;
+  return Math.round(parseFloat(limpio) * 100) / 100;
+}
+export const num = (n, dec = 2) => (n == null ? '' : new Intl.NumberFormat('es-ES', { maximumFractionDigits: dec, useGrouping: 'always' }).format(n));
+export const compacto = (n) => (n >= 10000 ? `${num(n / 1000, 1)} t` : `${num(n, 0)} kg`);
+
+export function inicioDia(ms) { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
+export function inicioSemana(ms) {
+  const d = new Date(inicioDia(ms));
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.getTime();
+}
+export const inicioMes = (ms, k = 0) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth() + k, 1).getTime(); };
+export function sumarDias(ms, dias) { const d = new Date(ms); d.setDate(d.getDate() + dias); return d.getTime(); }
+export function diasEntre(antes, ahora) {
+  const dia = (ms) => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+  return Math.round((dia(ahora) - dia(antes)) / 86400000);
+}
+export function haceCuanto(ms, ahora) {
+  const n = diasEntre(ms, ahora);
+  if (n <= 0) return 'hoy';
+  if (n === 1) return 'ayer';
+  if (n < 14) return `hace ${n} días`;
+  if (n < 60) return `hace ${Math.round(n / 7)} semanas`;
+  return `hace ${Math.round(n / 30)} meses`;
+}
+export function duracion(ms) {
+  const min = Math.max(0, Math.round(ms / 60000));
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
+}
+export function crono(ms) {
+  const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/* ---------- Ejercicios ---------- */
+const PORID = new Map(EJERCICIOS.map((e) => [e.id, e]));
+export function buscarEjercicio(estado, id) {
+  return PORID.get(id) || estado.propios.find((e) => e.id === id)
+    || { id, nombre: 'Ejercicio borrado', grupo: 'pecho', tipo: 'maquina', desc: 90, p: ['pecho'], s: [], tec: [], evita: '' };
+}
+export const sinTildes = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export function filtrarEjercicios(estado, texto, grupo) {
+  const palabras = sinTildes(texto).split(/\s+/).filter(Boolean);
+  return [...estado.propios, ...EJERCICIOS].filter((e) => {
+    if (grupo && e.grupo !== grupo) return false;
+    const donde = sinTildes(`${e.nombre} ${GRUPOS[e.grupo].nombre} ${TIPOS[e.tipo].nombre}`);
+    return palabras.every((p) => donde.includes(p));
+  });
+}
+
+/* ---------- Turno: qué rutina toca ---------- */
+export function colaValida(estado) {
+  const existe = (id) => estado.rutinas.some((r) => r.id === id);
+  const cola = estado.cola.filter(existe);
+  return cola.length ? cola : estado.rotacion.filter(existe);
+}
+export const rutinaQueToca = (estado) => colaValida(estado)[0] ?? null;
+// Al hacer una rutina se tacha su primer turno. Las que se saltan siguen esperando.
+export function tacharDeCola(estado, rutinaId) {
+  const cola = colaValida(estado);
+  const i = cola.indexOf(rutinaId);
+  if (i >= 0) cola.splice(i, 1);
+  return cola.length ? cola : colaValida({ ...estado, cola: [] });
+}
+
+/* ---------- Series. t: N normal, C calentamiento, D descendente, F al fallo ---------- */
+export const TIPOS_SERIE = { N: 'Normal', C: 'Calentamiento', D: 'Descendente', F: 'Al fallo' };
+export const efectivas = (series) => series.filter((s) => s.t !== 'C');
+// Las mancuernas se apuntan por unidad, así que mueven el doble.
+export const volumen = (tipo, series) => series.reduce((t, s) => t + s.kg * s.reps * (tipo === 'mancuerna' ? 2 : 1), 0);
+// Fórmula de Epley: lo que se podría levantar a una sola repetición.
+export const fuerza = (s) => (s.reps <= 1 ? s.kg : s.kg * (1 + s.reps / 30));
+
+export function historial(estado, ejId, antesDe = Infinity) {
+  return estado.sesiones.filter((s) => s.inicio < antesDe)
+    .map((s) => ({ sesion: s, series: s.ejercicios.filter((e) => e.ej === ejId).flatMap((e) => e.series) }))
+    .filter((x) => x.series.length).sort((a, b) => a.sesion.inicio - b.sesion.inicio);
+}
+export const puntos = (tipo, s) => (tipo === 'corporal' ? s.kg * 1000 + s.reps : fuerza(s));
+export const mejorSerie = (tipo, series) => efectivas(series).reduce((m, s) => (!m || puntos(tipo, s) > puntos(tipo, m) ? s : m), null);
+export const masPesada = (series) => efectivas(series).reduce((m, s) => (!m || s.kg > m.kg || (s.kg === m.kg && s.reps > m.reps) ? s : m), null);
+// Es récord mover más peso que nunca, o mejorar la fuerza estimada. El calentamiento no cuenta.
+export function esRecord(tipo, serie, anteriores) {
+  const antes = efectivas(anteriores);
+  if (!antes.length || serie.t === 'C') return false;
+  return serie.kg > masPesada(antes).kg || puntos(tipo, serie) > puntos(tipo, mejorSerie(tipo, antes)) + 1e-9;
+}
+export function textoSerie(tipo, s) {
+  if (tipo === 'corporal' && !s.kg) return `${s.reps} rep.`;
+  return `${tipo === 'corporal' ? '+' : ''}${num(s.kg)} kg × ${s.reps}`;
+}
+
+// Doble progresión: si la última vez se llegó al máximo en todas, toca subir el peso.
+export function propuesta(tipo, objetivo, ultimas) {
+  const u = efectivas(ultimas || []);
+  if (!u.length) return { modo: 'primera', series: [] };
+  const completas = u.length >= objetivo.series && u.every((s) => s.reps >= objetivo.max);
+  const sinLastre = tipo === 'corporal' && u.every((s) => !s.kg);
+  if (completas && !sinLastre) return { modo: 'subir', series: u.map((s) => ({ kg: s.kg + TIPOS[tipo].paso, reps: objetivo.min })) };
+  return { modo: completas ? 'lastre' : 'repetir', series: u.map((s) => ({ kg: s.kg, reps: s.reps })) };
+}
+
+// Lo que se ve en gris en una serie sin tocar: la propuesta, o lo que se está haciendo hoy.
+export function sugerencia(tipo, x, i, ultimas) {
+  const antes = x.series.slice(0, i).filter((s) => s.t !== 'C');
+  if (x.series[i].t === 'C') return { kg: tipo === 'corporal' ? 0 : null, reps: 10 };
+  const p = propuesta(tipo, { ...x, series: x.objetivo }, ultimas).series;
+  const de = (n) => p[Math.min(n, p.length - 1)];
+  const previa = [...antes].reverse().find((s) => s.kg != null || s.hecha);
+  if (previa) {
+    const base = p.length ? de(antes.indexOf(previa)) : null;
+    if (!base || previa.kg !== base.kg) return { kg: previa.kg, reps: previa.reps ?? x.min };
+  }
+  if (!p.length) return { kg: tipo === 'corporal' ? 0 : null, reps: x.min };
+  return { ...de(antes.length) };
+}
+
+// Calentamiento según el peso de trabajo.
+export function calentamiento(tipo, kg, barra = 20) {
+  if (tipo === 'corporal' || !kg) return [];
+  const paso = TIPOS[tipo].paso, min = tipo === 'barra' ? barra : paso;
+  const red = (k) => Math.max(min, Math.round((kg * k) / paso) * paso);
+  const s = (kg >= min * 2 ? [[0.4, 12], [0.6, 8], [0.8, 4]] : [[0.5, 10], [0.75, 5]]).map(([k, reps]) => ({ kg: red(k), reps }));
+  return s.filter((x, i) => x.kg < kg && (!i || x.kg > s[i - 1].kg));
+}
+
+// Discos de cada lado de la barra.
+export function discos(total, barra = 20, juego = [25, 20, 15, 10, 5, 2.5, 1.25]) {
+  let resto = Math.round(((total - barra) / 2) * 100) / 100;
+  if (resto < 0) return null;
+  const l = [];
+  for (const d of juego) while (resto >= d - 1e-9) { l.push(d); resto = Math.round((resto - d) * 100) / 100; }
+  return { lado: l, falta: resto };
+}
+
+/* ---------- Entrenos ---------- */
+const filaVacia = (t = 'N') => ({ t, kg: null, reps: null, hecha: false });
+export const nuevoEnActiva = (o) => ({ ej: o.ej, objetivo: o.series, min: o.min, max: o.max, desc: o.desc, series: Array.from({ length: o.series }, () => filaVacia()) });
+export function nuevaActiva(rutina, ahora) {
+  return {
+    id: 's' + ahora, rutinaId: rutina?.id ?? null, nombre: rutina?.nombre ?? 'Entreno libre',
+    inicio: ahora, fin: null, ultima: null, editaDe: null, descanso: null,
+    ejercicios: (rutina?.ejercicios ?? []).map(nuevoEnActiva),
+  };
+}
+export function editarSesion(s) {
+  return { ...copia(s), ultima: null, editaDe: s.id, descanso: null, ejercicios: s.ejercicios.map((x) => ({ ...copia(x), series: x.series.map((y) => ({ ...y, hecha: true })) })) };
+}
+export const hechasDe = (a) => a.ejercicios.reduce((t, x) => t + x.series.filter((s) => s.hecha).length, 0);
+
+export function cerrarActiva(estado, ahora) {
+  const a = estado.activa;
+  const ejercicios = a.ejercicios.map(({ ej, objetivo, min, max, desc, series }) => ({ ej, objetivo, min, max, desc, series: series.filter((s) => s.hecha).map(({ t, kg, reps }) => ({ t, kg, reps })) })).filter((e) => e.series.length);
+  const fin = a.editaDe ? a.fin : (a.ultima && ahora - a.ultima > HORA / 2 ? a.ultima : ahora);
+  const sesion = { id: a.id, rutinaId: a.rutinaId, nombre: a.nombre, inicio: a.inicio, fin, ejercicios };
+  if (a.editaDe) return { ...estado, activa: null, sesiones: estado.sesiones.flatMap((s) => (s.id === a.editaDe ? (ejercicios.length ? [sesion] : []) : [s])) };
+  if (!ejercicios.length) return { ...estado, activa: null };
+  return { ...estado, activa: null, sesiones: [...estado.sesiones, sesion], cola: tacharDeCola(estado, a.rutinaId) };
+}
+
+export const volumenSesion = (estado, s) => Math.round(s.ejercicios.reduce((t, e) => t + volumen(buscarEjercicio(estado, e.ej).tipo, e.series), 0));
+export function recordsDe(estado, sesion) {
+  const l = [];
+  for (const id of new Set(sesion.ejercicios.map((e) => e.ej))) {
+    const { tipo, nombre } = buscarEjercicio(estado, id);
+    const hoy = sesion.ejercicios.filter((e) => e.ej === id).flatMap((e) => e.series);
+    const antes = historial(estado, id, sesion.inicio).flatMap((x) => x.series);
+    const ph = masPesada(hoy), pa = masPesada(antes);
+    if (!ph || !pa) continue;
+    const elige = ph.kg > pa.kg ? masPesada : (s) => mejorSerie(tipo, s);
+    if (esRecord(tipo, elige(hoy), antes)) l.push({ id, nombre, tipo, serie: elige(hoy), antes: elige(antes) });
+  }
+  return l;
+}
+export function resumen(estado, s) {
+  return { ms: s.fin - s.inicio, series: s.ejercicios.reduce((t, e) => t + efectivas(e.series).length, 0), kilos: volumenSesion(estado, s), records: recordsDe(estado, s) };
+}
+export const entre = (estado, desde, hasta) => estado.sesiones.filter((s) => s.inicio >= desde && s.inicio < hasta).sort((a, b) => a.inicio - b.inicio);
+export const sesionesDeSemana = (estado, ms) => { const d = inicioSemana(ms); return entre(estado, d, sumarDias(d, 7)); };
+export function totales(estado, sesiones) {
+  return { entrenos: sesiones.length, series: sesiones.reduce((t, s) => t + s.ejercicios.reduce((n, e) => n + efectivas(e.series).length, 0), 0), kilos: sesiones.reduce((t, s) => t + volumenSesion(estado, s), 0), minutos: Math.round(sesiones.reduce((t, s) => t + s.fin - s.inicio, 0) / 60000) };
+}
+// 40 s por serie, su descanso y 2 min por ejercicio para colocarse y calentar.
+export const duracionPrevista = (r) => Math.round(r.ejercicios.reduce((t, x) => t + 120 + x.series * ((x.desc ?? 90) + 40), 0) / 300) * 5;
+
+/* ---------- Músculos ---------- */
+// Series por músculo: 1 si es principal, media si ayuda.
+export function seriesPorMusculo(estado, ejercicios) {
+  const m = {};
+  for (const e of ejercicios) {
+    const ej = buscarEjercicio(estado, e.ej);
+    const n = Array.isArray(e.series) ? efectivas(e.series).length : e.series;
+    for (const x of ej.p) m[x] = (m[x] || 0) + n;
+    for (const x of ej.s) m[x] = (m[x] || 0) + n / 2;
+  }
+  return m;
+}
+export function calorDe(series, tope) {
+  const max = tope ?? Math.max(1, ...Object.values(series));
+  return Object.fromEntries(Object.entries(series).map(([m, n]) => [m, Math.min(1, n / max)]));
+}
+// Fatiga de 0 a 1: sube con las series y baja en línea recta hasta enfriarse.
+export function fatiga(estado, ahora) {
+  const f = Object.fromEntries(Object.keys(MUSCULOS).map((m) => [m, 0]));
+  for (const s of estado.sesiones) {
+    const horas = (ahora - s.fin) / HORA;
+    if (horas < 0 || horas > 96) continue;
+    for (const [m, n] of Object.entries(seriesPorMusculo(estado, s.ejercicios))) {
+      if (m in f) f[m] += Math.min(1, n / 8) * Math.max(0, 1 - horas / MUSCULOS[m].horas);
+    }
+  }
+  for (const m in f) f[m] = Math.min(1, f[m]);
+  return f;
+}
+export const descansado = (f, musculos) => Math.round(100 * (1 - Math.max(0, ...musculos.map((m) => f[m] || 0))));
+export function seriesGrupo(estado, sesiones) {
+  const r = Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, 0]));
+  const de = (m) => Object.keys(GRUPOS).find((g) => GRUPOS[g].musculos.includes(m));
+  for (const s of sesiones) for (const e of s.ejercicios) {
+    const ej = buscarEjercicio(estado, e.ej), n = efectivas(e.series).length;
+    const pri = new Set(ej.p.map(de)), sec = new Set(ej.s.map(de));
+    for (const g of pri) r[g] += n;
+    for (const g of sec) if (!pri.has(g)) r[g] += n / 2;
+  }
+  return r;
+}
+
+/* ---------- Racha, experiencia y logros ---------- */
+export function racha(estado, ahora) {
+  const min = Math.min(3, estado.ajustes.meta);
+  let n = sesionesDeSemana(estado, ahora).length >= min ? 1 : 0;
+  for (let t = sumarDias(inicioSemana(ahora), -7); sesionesDeSemana(estado, t).length >= min; t = sumarDias(t, -7)) n++;
+  return n;
+}
+export function mejorRacha(estado, ahora) {
+  if (!estado.sesiones.length) return 0;
+  const min = Math.min(3, estado.ajustes.meta);
+  let mejor = 0, n = 0;
+  for (let t = inicioSemana(Math.min(...estado.sesiones.map((s) => s.inicio))); t <= ahora; t = sumarDias(t, 7)) {
+    n = sesionesDeSemana(estado, t).length >= min ? n + 1 : 0;
+    mejor = Math.max(mejor, n);
+  }
+  return mejor;
+}
+export const experienciaDe = (r) => (r.series ? 50 + r.series * 5 + r.records.length * 25 : 0);
+export function nivelDe(xp) {
+  let n = 1, falta = 200, resto = xp;
+  while (resto >= falta) { resto -= falta; n++; falta = 200 + (n - 1) * 60; }
+  const rango = [...RANGOS].reverse().find((r) => n >= r.nivel);
+  return { nivel: n, tiene: resto, pide: falta, rango, siguiente: RANGOS[RANGOS.indexOf(rango) + 1] ?? null };
+}
+export function carrera(estado, ahora) {
+  const orden = [...estado.sesiones].sort((a, b) => a.inicio - b.inicio);
+  let xp = 0, records = 0, kilos = 0;
+  for (const s of orden) { const r = resumen(estado, s); xp += experienciaDe(r); records += r.records.length; kilos += r.kilos; }
+  const valores = { entrenos: orden.length, racha: mejorRacha(estado, ahora), toneladas: kilos / 1000, records };
+  const logros = LOGROS.map((l) => {
+    const v = valores[l.id], hechas = l.metas.filter((m) => v >= m).length;
+    return { ...l, valor: v, hechas, siguiente: l.metas[hechas] ?? null };
+  });
+  return { xp, ...nivelDe(xp), logros, records, kilos };
+}
+
+/* ---------- Gráficas ---------- */
+export const MEDIDAS = { peso: 'Peso máximo', fuerza: 'Fuerza estimada', volumen: 'Volumen', reps: 'Repeticiones' };
+export function linea(estado, ejId, medida) {
+  const { tipo } = buscarEjercicio(estado, ejId);
+  const h = historial(estado, ejId).map((x) => ({ ...x, series: efectivas(x.series) })).filter((x) => x.series.length);
+  const max = (l, f) => Math.max(...l.map(f));
+  const f = {
+    peso: (s) => max(s, (x) => x.kg), fuerza: (s) => max(s, fuerza),
+    volumen: (s) => volumen(tipo, s), reps: (s) => s.reduce((t, x) => t + x.reps, 0),
+  }[medida];
+  return { unidad: medida === 'reps' ? 'rep.' : 'kg', puntos: h.map((x) => ({ t: x.sesion.inicio, v: Math.round(f(x.series) * 10) / 10, mejor: textoSerie(tipo, mejorSerie(tipo, x.series)) })) };
+}
+export function porSemanas(estado, ahora, n, medida) {
+  return Array.from({ length: n }, (_, i) => {
+    const t = sumarDias(inicioSemana(ahora), -7 * (n - 1 - i));
+    return { t, v: totales(estado, sesionesDeSemana(estado, t))[medida] };
+  });
+}
+
+/* ---------- Peso corporal ---------- */
+// La tendencia suaviza los cambios de agua de cada día.
+export function tendencia(pesos) {
+  const o = [...pesos].sort((a, b) => a.t - b.t);
+  let m = null;
+  return o.map((p, i) => {
+    const dias = i ? Math.max(0.5, diasEntre(o[i - 1].t, p.t)) : 0;
+    m = m == null ? p.kg : m + (p.kg - m) * (1 - 0.88 ** dias);
+    return { t: p.t, kg: p.kg, media: Math.round(m * 100) / 100 };
+  });
+}
+export function ritmo(pesos, ahora) {
+  const t = tendencia(pesos).filter((p) => diasEntre(p.t, ahora) <= 28);
+  if (t.length < 2) return null;
+  const dias = diasEntre(t[0].t, t.at(-1).t);
+  return dias < 7 ? null : Math.round(((t.at(-1).media - t[0].media) / dias) * 7 * 100) / 100;
+}
+
+/* ---------- Copias de seguridad y versiones ---------- */
+const texto = (x, max = 60) => (typeof x === 'string' ? x.slice(0, max) : '');
+const entero = (x, min, max, d) => (Number.isFinite(x) ? Math.min(max, Math.max(min, Math.round(x))) : d);
+const arr = (x) => (Array.isArray(x) ? x : []);
+const fecha = (x) => (Number.isFinite(x) && x > 0 ? x : null);
+const tipoSerie = (t) => (Object.hasOwn(TIPOS_SERIE, t) ? t : 'N');
+
+const limpiarSerie = (s) => (s && Number.isFinite(s.kg) && s.kg >= 0 && Number.isFinite(s.reps) && s.reps > 0
+  ? { t: tipoSerie(s.t), kg: Math.min(2000, s.kg), reps: entero(s.reps, 1, 999, 1) } : null);
+function base(e, series) {
+  if (!e || !texto(e.ej)) return null;
+  const min = entero(e.min, 1, 100, 8);
+  return { ej: texto(e.ej), ...series, min, max: Math.max(min, entero(e.max, 1, 100, 12)), desc: entero(e.desc, 0, 600, PORID.get(e.ej)?.desc ?? 90) };
+}
+function limpiarSesion(s) {
+  if (!s || !texto(s.id) || !fecha(s.inicio)) return null;
+  // La versión 1 guardaba las series en "hechas" y en "series" el objetivo.
+  const ejercicios = arr(s.ejercicios).map((e) => {
+    const l = arr(e?.hechas ?? e?.series).map(limpiarSerie).filter(Boolean);
+    return base(e, { objetivo: entero(e?.objetivo ?? (e?.hechas ? e.series : undefined), 1, 20, l.length || 3), series: l });
+  }).filter((e) => e && e.series.length);
+  if (!ejercicios.length) return null;
+  return { id: texto(s.id), rutinaId: texto(s.rutinaId) || null, nombre: texto(s.nombre) || 'Entreno', inicio: s.inicio, fin: Math.max(s.inicio, fecha(s.fin) ?? s.inicio), ejercicios };
+}
+function limpiarActiva(a) {
+  if (!a || !texto(a.id) || !fecha(a.inicio)) return null;
+  const numero = (x, min) => (Number.isFinite(x) && x >= min ? x : null);
+  const ejercicios = arr(a.ejercicios).map((e) => {
+    const filas = e?.hechas
+      ? [...arr(e.hechas).map(limpiarSerie).filter(Boolean).map((s) => ({ ...s, hecha: true })), ...Array.from({ length: Math.max(0, entero(e.series, 0, 20, 0) - e.hechas.length) }, () => filaVacia())]
+      : arr(e?.series).filter(Boolean).map((s) => {
+        const f = { t: tipoSerie(s.t), kg: numero(s.kg, 0), reps: numero(s.reps, 1), hecha: s.hecha === true };
+        return { ...f, hecha: f.hecha && f.kg != null && f.reps != null };
+      });
+    return base(e, { objetivo: entero(e?.objetivo ?? (e?.hechas ? e.series : undefined), 1, 20, 3), series: filas });
+  }).filter(Boolean);
+  const d = a.descanso;
+  return {
+    id: texto(a.id), rutinaId: texto(a.rutinaId) || null, nombre: texto(a.nombre) || 'Entreno', inicio: a.inicio, fin: fecha(a.fin), ultima: fecha(a.ultima),
+    editaDe: texto(a.editaDe) || null, descanso: d && fecha(d.fin) && fecha(d.total) ? { fin: d.fin, total: d.total } : null, ejercicios,
+  };
+}
+
+// Revisa datos guardados o importados. Lanza un error si no son de esta app.
+export function sanear(d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.rutinas) || !Array.isArray(d.sesiones)) throw new Error('Este archivo no es una copia de la app.');
+  if (d.v > VERSION_DATOS) throw new Error('La copia es de una versión más nueva de la app.');
+  const rutinas = d.rutinas.filter((r) => r && texto(r.id)).map((r) => ({
+    id: texto(r.id), nombre: texto(r.nombre) || 'Rutina', lema: texto(r.lema) || (RUTINAS.find((x) => x.id === r.id)?.lema ?? ''),
+    ejercicios: arr(r.ejercicios).map((e) => base(e, { series: entero(e?.series, 1, 20, 3) })).filter(Boolean),
+  }));
+  const ids = (x) => arr(x).filter((id) => rutinas.some((r) => r.id === id));
+  const aj = d.ajustes ?? {};
+  return {
+    v: VERSION_DATOS, rutinas, rotacion: ids(d.rotacion), cola: ids(d.cola),
+    propios: arr(d.propios).filter((e) => e && texto(e.id) && texto(e.nombre)).map((e) => {
+      const viejo = sinTildes(texto(e.musculo));
+      const grupo = Object.hasOwn(GRUPOS, e.grupo) ? e.grupo : Object.hasOwn(GRUPOS, viejo) ? viejo : 'pecho';
+      return { id: texto(e.id), nombre: texto(e.nombre), grupo, tipo: Object.hasOwn(TIPOS, e.tipo) ? e.tipo : 'maquina', desc: entero(e.desc, 0, 600, 90), p: [GRUPOS[grupo].musculos[0]], s: [], tec: [], evita: '' };
+    }),
+    sesiones: d.sesiones.map(limpiarSesion).filter(Boolean),
+    activa: limpiarActiva(d.activa),
+    pesos: arr(d.pesos).filter((p) => p && fecha(p.t) && Number.isFinite(p.kg) && p.kg > 0 && p.kg < 500).map((p) => ({ t: p.t, kg: p.kg })),
+    notas: Object.fromEntries(Object.entries(d.notas ?? {}).map(([k, v]) => [k, texto(v, 300)]).filter(([, v]) => v)),
+    ajustes: { meta: entero(aj.meta, 1, 7, 4), sonido: aj.sonido !== false, barra: Number.isFinite(aj.barra) && aj.barra >= 0 ? aj.barra : 20, pesoMeta: Number.isFinite(aj.pesoMeta) && aj.pesoMeta > 0 ? aj.pesoMeta : null },
+    ultimaCopia: fecha(d.ultimaCopia),
+  };
+}
