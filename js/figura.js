@@ -171,7 +171,13 @@ const MUEBLE = {
 function equipo(e, x, p) {
   let detras = e.mueble ? MUEBLE[e.mueble]() : '', medio = '', delante = '';
   if (!e.sinSuelo) detras = '<path class="suelo" d="M8 185H192"/>' + detras;
-  if (e.polea) { detras += torre(e.polea[0] > 100 ? e.polea[0] + 8 : e.polea[0] - 8) + polea(e.polea); medio += cable(e.polea, x.m); delante += `<path class="agarre" d="M${P(sum(x.m, [-4, -4]))}L${P(sum(x.m, [4, 4]))}"/>`; }
+  if (e.polea && e.cuerda) {
+    // La cuerda pasa por la mano: el cable se engancha por debajo y el nudo asoma por arriba.
+    const d = uni([e.polea[0] - x.m[0], e.polea[1] - x.m[1]]), q = sum(x.m, d, 15), z = sum(x.m, d, -8);
+    detras += torre(e.polea[0] > 100 ? e.polea[0] + 8 : e.polea[0] - 8) + polea(e.polea);
+    medio += cable(e.polea, q);
+    delante += `<path class="agarre" d="M${P(q)}L${P(z)}"/><circle class="agarre" cx="${f1(z[0])}" cy="${f1(z[1])}" r="2"/>`;
+  } else if (e.polea) { detras += torre(e.polea[0] > 100 ? e.polea[0] + 8 : e.polea[0] - 8) + polea(e.polea); medio += cable(e.polea, x.m); delante += `<path class="agarre" d="M${P(sum(x.m, [-4, -4]))}L${P(sum(x.m, [4, 4]))}"/>`; }
   if (e.con === 'barra') { detras += disco(x.m[0], x.m[1], e.r); delante += `<circle class="eje" cx="${f1(x.m[0])}" cy="${f1(x.m[1])}" r="3.200"/>`; }
   if (e.con === 'barraEspalda') { const b = sum(sum(x.S, x.f, -9), x.u, 5); detras += disco(b[0], b[1], 21); delante += `<circle class="eje" cx="${f1(b[0])}" cy="${f1(b[1])}" r="3.200"/>`; }
   if (e.con === 'barraCadera') { const b = sum(x.c, x.f, 13); detras += disco(b[0], b[1], 21); delante += `<circle class="eje" cx="${f1(b[0])}" cy="${f1(b[1])}" r="3.200"/>`; }
@@ -246,6 +252,7 @@ export const POSTURAS = {
   'curl-sentado': hace(sentado, [95, 141], [105, 94], { mueble: 'silla', con: 'mancuerna' }),
   'curl-martillo': hace(dePie, [104, 98], [115, 50], { con: 'mancuerna', gira: 60 }),
   'curl-polea': hace(dePie, [108, 97], [114, 50], { polea: [170, 170] }),
+  'curl-martillo-polea': hace(dePie, [108, 97], [115, 50], { polea: [170, 170], cuerda: 1 }),
   'curl-inclinado': hace(inclin, [76, 161], [90, 107], { mueble: 'inclinado', con: 'mancuerna' }),
   'curl-predicador': hace({ c: [80, 136], t: 12, p: [112, 176] }, [137, 113], [114, 74], { mueble: 'predicador', con: 'palanca', eje: [122, 104] }),
 

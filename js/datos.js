@@ -84,7 +84,8 @@ curl-sentado|Curl de bíceps sentado|mancuerna|60|biceps|antebrazo|Espalda apoya
 curl-inclinado|Curl en banco inclinado|mancuerna|60|biceps|antebrazo|Banco a unos 45 grados y brazos colgando atrás.;Sube sin adelantar los codos.;Baja hasta estirar del todo.|Despegar los hombros del banco.
 curl-martillo|Curl martillo|mancuerna|60|biceps,antebrazo||Palmas enfrentadas, como si sujetaras un martillo.;Sube sin mover los codos.;Baja controlando.|Balancear el cuerpo.
 curl-predicador|Curl predicador en máquina|maquina|60|biceps|antebrazo|Axilas bien apoyadas en el borde del cojín.;Sube hasta apretar el bíceps.;Baja despacio casi hasta estirar.|Estirar de golpe abajo.
-curl-polea|Curl en polea|polea|60|biceps|antebrazo|Polea abajo y codos pegados al cuerpo.;Sube la barra hasta el pecho.;Baja frenando el peso.|Alejarse y tirar con la espalda.`,
+curl-polea|Curl en polea|polea|60|biceps|antebrazo|Polea abajo y codos pegados al cuerpo.;Sube la barra hasta el pecho.;Baja frenando el peso.|Alejarse y tirar con la espalda.
+curl-martillo-polea|Curl martillo en polea|polea|60|biceps,antebrazo||Polea abajo con la cuerda, palmas enfrentadas.;Sube sin mover los codos ni girar las muñecas.;Baja despacio hasta estirar los brazos.|Echar el cuerpo atrás para subir la cuerda.`,
   triceps: `
 triceps-polea|Extensión de tríceps en polea|polea|60|triceps||Codos pegados al cuerpo y tronco un poco inclinado.;Baja hasta estirar del todo los brazos.;Sube hasta que el antebrazo pase de la horizontal.|Separar los codos o empujar con los hombros.
 triceps-cabeza|Extensión por encima de la cabeza|polea|60|triceps||De espaldas a la polea, manos detrás de la cabeza.;Estira los brazos hacia delante y arriba.;Vuelve despacio hasta notar el estiramiento.|Abrir mucho los codos.
