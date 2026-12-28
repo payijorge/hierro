@@ -117,7 +117,11 @@ function abrir(contenido) {
 // Muestra una ventana y espera la respuesta. leer() recoge lo escrito antes de que se cierre.
 const esperar = (contenido, leer = (v) => v) => new Promise((ok) => {
   abrir(contenido);
-  dialogo.addEventListener('close', () => ok(leer(dialogo.returnValue)), { once: true });
+  const dejar = new AbortController(), fin = (v) => { dejar.abort(); ok(leer(v)); };
+  // Se recoge al pulsar: el evento close llega tarde y se podría perder lo escrito.
+  dialogo.addEventListener('submit', (ev) => { ev.preventDefault(); const v = ev.submitter?.value ?? ''; dialogo.close(v); fin(v); }, { signal: dejar.signal });
+  // Si ya hay otra ventana abierta, ese aviso era de la anterior.
+  dialogo.addEventListener('close', () => { if (!dialogo.open) fin(dialogo.returnValue); }, { signal: dejar.signal });
 });
 const preguntar = (o) => esperar(V.pregunta(o));
 const confirmar = async (titulo, texto, sí, no = 'Cancelar') => (await preguntar({ titulo, texto, botones: [{ texto: sí, valor: 'si', clase: 'peligro' }, { texto: no, valor: '', clase: 'principal' }] })) === 'si';
@@ -193,7 +197,7 @@ function pintarTeclado() {
   t.hidden = !ui.tecla;
   medirPie();
 }
-const sugerida = (x, j) => L.sugerencia(tipoDe(x), x, j, V.ultimasDe(e, x.ej));
+const sugerida = (x, j) => L.sugerencia(tipoDe(x), x, j, V.ultimasDe(e, x));
 
 function abrirTecla(i, j, campo) {
   const antes = ui.tecla;
@@ -246,9 +250,10 @@ function marcar(i, j) {
   a.ultima = Date.now();
   navigator.vibrate?.(30);
   const tipo = tipoDe(x), antes = L.historial(e, x.ej, a.inicio).flatMap((h) => h.series);
-  const record = antes.length && L.esRecord(tipo, s, [...antes, ...x.series.filter((y, k) => k < j && y.hecha)]);
+  const record = antes.length && s.t !== 'e' && L.esRecord(tipo, s, [...antes, ...x.series.filter((y, k) => k < j && y.hecha)]);
   const quedan = a.ejercicios.some((y) => y.series.some((z) => !z.hecha));
-  if (!a.editaDe && x.desc && quedan) { const seg = s.t === 'C' ? Math.min(45, x.desc) : x.desc; a.descanso = { fin: Date.now() + seg * 1000, total: seg * 1000 }; $('descanso').hidden = true; }
+  const sig = x.series[j + 1], seg = x.esc && sig?.t === 'e' && !sig.hecha ? x.esc.desc : s.t === 'C' ? Math.min(45, x.desc) : x.desc;
+  if (!a.editaDe && seg && quedan) { a.descanso = { fin: Date.now() + seg * 1000, total: seg * 1000 }; $('descanso').hidden = true; }
   if (!quedan) a.descanso = null;
   guardar();
   ui.tecla = null;
@@ -258,7 +263,27 @@ function marcar(i, j) {
   if (record) avisar(`Récord: ${L.textoSerie(tipo, s)}`, 3200, 'oro');
   if (x.series.every((y) => y.hecha)) { const k = a.ejercicios.findIndex((y, n) => n > i && y.series.some((z) => !z.hecha)); if (k >= 0) setTimeout(() => aLaVista($('ej-' + k)), 350); else if (a.grupos && !quedan) setTimeout(() => aLaVista($('anadir-ej'), 'center'), 350); }
 }
-const firma = (l) => JSON.stringify(l.map((x) => [x.ej, x.series, x.min, x.max]));
+// Marca de golpe la escalera que toca, para no andar con el móvil entre tramo y tramo.
+function escaleraHecha(i) {
+  const x = e.activa.ejercicios[i], j = x.series.findIndex((s) => L.esTramo(s) && !s.hecha);
+  if (j < 0) return;
+  if ((x.series[j].kg ?? sugerida(x, j).kg) == null) { abrirTecla(i, j, 'kg'); return avisar('¿Con cuánto peso?'); }
+  let k = j;
+  while (x.series[k + 1]?.t === 'e' && !x.series[k + 1].hecha) {
+    const s = x.series[k], sug = sugerida(x, k);
+    Object.assign(s, { kg: s.kg ?? sug.kg, reps: s.reps ?? sug.reps, hecha: true });
+    k++;
+  }
+  marcar(i, k);
+}
+// Pregunta cómo es la escalera. Devuelve null si se cancela.
+const pedirEscalera = (x) => esperar(V.escalera(x), (v) => (v === 'si' ? leerEscalera() : v || null));
+function leerEscalera() {
+  const n = (id, min, max, d) => { const v = parseInt($(id).value, 10); return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : d; };
+  const de = n('e-de', 1, 50, 3), a = n('e-a', 1, 50, 7);
+  return { esc: { de, a: Math.min(de + 19, Math.max(de - 19, a)), desc: n('e-desc', 0, 600, 15) }, veces: n('e-veces', 1, 10, 1) };
+}
+const firma = (l) => JSON.stringify(l.map((x) => [x.ej, x.series, x.min, x.max, x.esc ?? 0]));
 
 async function terminar() {
   const a = e.activa;
@@ -270,7 +295,7 @@ async function terminar() {
     if (r !== 'si') return;
   }
   const { id, editaDe } = a, rut = e.rutinas.find((r) => r.id === a.rutinaId);
-  const hoy = a.ejercicios.map((x) => ({ ej: x.ej, series: Math.max(1, L.efectivas(x.series).length), min: x.min, max: x.max, desc: x.desc }));
+  const hoy = a.ejercicios.map(L.comoPlan);
   e = L.cerrarActiva(e, Date.now());
   guardar();
   if (editaDe) { avisar('Cambios guardados'); return cambiarPor(e.sesiones.some((s) => s.id === id) ? 'sesion/' + id : 'progreso/historial'); }
@@ -296,7 +321,7 @@ async function menuEjercicio(i) {
   if (v === 'nota') await editarNota(x.ej);
   if (v === 'subir' || v === 'bajar') { moverEn(a.ejercicios, i, v === 'subir' ? -1 : 1); cambio(); }
   if (v === 'calentar') {
-    const kg = L.efectivas(x.series).map((s, k) => s.kg ?? L.sugerencia(ej.tipo, { ...x, series: L.efectivas(x.series) }, k, V.ultimasDe(e, x.ej)).kg)[0];
+    const kg = L.efectivas(x.series).map((s, k) => s.kg ?? L.sugerencia(ej.tipo, { ...x, series: L.efectivas(x.series) }, k, V.ultimasDe(e, x)).kg)[0];
     const l = L.calentamiento(ej.tipo, kg, e.ajustes.barra);
     if (!kg) return avisar('Pon primero el peso de la primera serie');
     if (!l.length) return avisar('Con ese peso no hace falta calentar más');
@@ -309,7 +334,7 @@ async function menuEjercicio(i) {
     cambio();
   }
   if (v === 'cambiar') elegirEjercicio((id) => {
-    const nuevo = L.nuevoEnActiva({ ej: id, series: Math.max(1, x.series.filter((s) => !s.hecha && s.t !== 'C').length), min: x.min, max: x.max, desc: x.desc });
+    const nuevo = L.nuevoEnActiva({ ej: id, series: Math.max(1, L.cuentan(x.series.filter((s) => !s.hecha))), min: x.min, max: x.max, desc: x.desc, esc: x.esc });
     // Lo ya hecho se conserva con su nombre; el nuevo ocupa las series que faltaban.
     x.series = x.series.filter((s) => s.hecha);
     a.ejercicios.splice(x.series.length ? i + 1 : i, x.series.length ? 0 : 1, nuevo);
@@ -380,7 +405,7 @@ const acciones = {
   'cambiar-hoy': () => { const g = musculosElegidos(); dialogo.close(); Object.assign(e.activa, { grupos: g, nombre: L.nombreDe(g) }); cambio(); },
   'hacer-rutina': (d) => {
     const s = e.sesiones.find((x) => x.id === d.id), id = 'r' + Date.now();
-    e.rutinas.push({ id, nombre: s.nombre, lema: '', ejercicios: s.ejercicios.map((x) => ({ ej: x.ej, series: Math.max(1, L.efectivas(x.series).length), min: x.min, max: x.max, desc: x.desc })) });
+    e.rutinas.push({ id, nombre: s.nombre, lema: '', ejercicios: s.ejercicios.map(L.comoPlan) });
     s.rutinaId = id;
     cambio();
     avisar('Guardada en Rutinas');
@@ -391,12 +416,12 @@ const acciones = {
   visto: (d) => marcar(+d.i, +d.j),
   'menu-serie': async (d) => {
     const x = e.activa.ejercicios[+d.i], s = x.series[+d.j];
-    const v = await esperar(V.opciones(`Serie ${+d.j + 1}`, [
+    const tramo = L.esTramo(s), v = await esperar(V.opciones(tramo ? `Tramo ${L.posicionTramo(x.series, +d.j) + 1} de la escalera` : `Serie ${+d.j + 1}`, tramo ? [{ v: 'borrar', t: 'Borrar tramo', icono: 'quitar', clase: 'peligro' }] : [
       { v: 'N', t: 'Normal', letra: 'N', activa: s.t === 'N' }, { v: 'C', t: 'Calentamiento', sub: 'No cuenta para récords ni volumen de trabajo', letra: 'C', activa: s.t === 'C' },
       { v: 'D', t: 'Descendente', sub: 'Bajas el peso y sigues sin descansar', letra: 'D', activa: s.t === 'D' }, { v: 'F', t: 'Al fallo', sub: 'Hasta no poder hacer otra', letra: 'F', activa: s.t === 'F' },
       { v: 'borrar', t: 'Borrar serie', icono: 'quitar', clase: 'peligro' }]));
     if (!v) return;
-    if (v === 'borrar') x.series.splice(+d.j, 1); else s.t = v;
+    if (v === 'borrar') { x.series.splice(+d.j, 1); if (s.t === 'E' && x.series[+d.j]?.t === 'e') x.series[+d.j].t = 'E'; } else s.t = v;
     ui.tecla = null;
     cambio();
   },
@@ -404,7 +429,7 @@ const acciones = {
   nota: (d) => editarNota(e.activa.ejercicios[+d.i].ej),
   descanso: async (d) => {
     const x = e.activa.ejercicios[+d.i];
-    const v = await esperar(V.opciones('Descanso entre series', [0, 30, 45, 60, 75, 90, 120, 150, 180, 240].map((n) => ({ v: n, t: n ? L.crono(n * 1000) : 'Sin descanso', activa: x.desc === n }))));
+    const v = await esperar(V.opciones('Descanso entre series', [0, 15, 30, 45, 60, 75, 90, 120, 150, 180, 240].map((n) => ({ v: n, t: n ? L.crono(n * 1000) : 'Sin descanso', activa: x.desc === n }))));
     if (v === '') return;
     x.desc = +v;
     const r = e.rutinas.find((y) => y.id === e.activa.rutinaId)?.ejercicios.find((y) => y.ej === x.ej);
@@ -418,10 +443,24 @@ const acciones = {
     cambio();
     if (L.esUni(x.ej)) avisar(`Apunta las repeticiones de ${L.miembroDe(L.buscarEjercicio(e, x.ej)) === 'pierna' ? 'una sola pierna' : 'un solo brazo'}`, 4000);
   },
+  escalera: async (d) => {
+    const x = e.activa.ejercicios[+d.i], r = await pedirEscalera({ ...x, veces: Math.max(1, L.cuentan(x.series.filter(L.esTramo))) });
+    if (!r) return;
+    if (r === 'quitar') L.quitarEscalera(x); else L.ponerEscalera(x, r.esc, r.veces);
+    ui.tecla = null;
+    cambio();
+  },
+  'escalera-hecha': (d) => escaleraHecha(+d.i),
+  'rej-esc': async (d) => {
+    const x = rutinaAbierta().ejercicios[+d.i], r = await pedirEscalera({ ...x, veces: x.series });
+    if (!r) return;
+    if (r === 'quitar') { delete x.esc; x.series = 3; } else Object.assign(x, { esc: r.esc, series: r.veces });
+    cambio();
+  },
   'rej-uni': (d) => { const x = rutinaAbierta().ejercicios[+d.i]; x.ej = L.cambiarLado(x.ej); cambio(); },
   'mas-descanso': (d) => { const t = e.activa.descanso; if (!t) return; t.fin += +d.s * 1000; t.total = Math.max(t.total, t.fin - Date.now()); guardar(); latir(); },
   saltar: () => { e.activa.descanso = null; guardar(); latir(); },
-  'otra-serie': (d) => { const x = e.activa.ejercicios[+d.i]; if (x.series.length < 30) x.series.push({ t: 'N', kg: null, reps: null, hecha: false }); guardar(); pintarBloque(+d.i); },
+  'otra-serie': (d) => { const x = e.activa.ejercicios[+d.i]; if (x.series.length < 60) L.anadirSerie(x); guardar(); pintarBloque(+d.i); },
   'anadir-activa': anadirHoy,
   terminar, descartar,
   'guardar-cambios': () => { const r = e.rutinas.find((x) => x.id === ui.cambios.id); if (r) r.ejercicios = ui.cambios.ejercicios; ui.cambios = null; cambio(); avisar('Rutina actualizada'); },
@@ -574,6 +613,7 @@ document.addEventListener('keydown', (ev) => {
 });
 document.addEventListener('input', (ev) => {
   const t = ev.target, c = t.dataset.c;
+  if (c === 'escalera') $('e-ver').textContent = V.verEscalera(leerEscalera().esc);
   if (c === 'busca') refrescarLista();
   else if (c === 'busca-l') { ui.busca = t.value; $('biblioteca').innerHTML = V.biblioteca(e, ui); }
   else if (c === 'r-nombre') { rutinaAbierta().nombre = t.value.trim() || 'Rutina'; guardar(); }

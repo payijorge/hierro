@@ -133,51 +133,56 @@ const PISTA = {
   primera: () => 'Primera vez: empieza con un peso que controles.',
   repetir: (x) => `Repite peso y saca una repetición más. Con ${x.max} en todas, subes.`,
   subir: (x, p) => `Hoy sube a ${L.num(p.series[0].kg)} kg: llegaste a ${x.max} en todas.`,
+  escalera: (x, p) => (!p.series.length ? 'Primera escalera: pon un peso con el que te salgan unas 12 seguidas.' : p.series[0].kg ? `La última vez, con ${L.num(p.series[0].kg)} kg. Si te sobró, sube un poco.` : `Si la última vez te sobró, llega hasta ${Math.max(x.esc.de, x.esc.a) + 1}.`),
   lastre: (x) => `Llegaste a ${x.max} en todas: haz más o añade lastre.`,
 };
-export const ultimasDe = (e, ej) => L.historial(e, ej, e.activa.inicio).at(-1)?.series ?? [];
+// Las escaleras se comparan con escaleras y lo normal con lo normal.
+export const ultimasDe = (e, x) => L.historial(e, x.ej, e.activa.inicio).filter((h) => h.series.some(L.esTramo) === !!x.esc).at(-1)?.series ?? [];
+const textoEsc = (c) => `de ${c.de} a ${c.a}`;
 
 export function filaSerie(e, x, i, j, ui, ultimas, todas) {
   const ej = L.buscarEjercicio(e, x.ej), s = x.series[j];
   const sug = L.sugerencia(ej.tipo, x, j, ultimas);
-  const n = x.series.slice(0, j + 1).filter((y) => y.t !== 'C').length;
-  const ant = s.t === 'C' ? null : L.efectivas(ultimas)[n - 1];
+  const hasta = x.series.slice(0, j + 1), tramo = L.esTramo(s);
+  const ant = s.t === 'C' ? null : L.efectivas(ultimas)[L.efectivas(hasta).length - 1];
   const celda = (campo, rot) => {
     const sel = ui.tecla && ui.tecla.i === i && ui.tecla.j === j && ui.tecla.campo === campo;
     const v = s[campo] ?? sug[campo];
     return html`<button class="celda ${s[campo] == null ? 'gris' : ''} ${sel ? 'sel' : ''}" id="c-${i}-${j}-${campo}" data-a="celda" data-i="${i}" data-j="${j}" data-campo="${campo}" aria-label="${rot}, serie ${j + 1}: ${v == null ? 'sin poner' : L.num(v)}">${v == null ? '–' : L.num(v)}</button>`;
   };
-  const rec = s.hecha && L.esRecord(ej.tipo, s, [...todas, ...(todas.length ? x.series.slice(0, j).filter((y) => y.hecha) : [])]);
-  return html`<li class="fila-serie ${s.hecha ? 'hecha' : ''} ${rec ? 'rec' : ''}">
-    <button class="num t${s.t}" data-a="menu-serie" data-i="${i}" data-j="${j}" aria-label="Serie ${j + 1}, ${L.TIPOS_SERIE[s.t]}. Cambiar tipo o borrar">${s.t === 'N' ? n : s.t}</button>
+  const rec = s.hecha && s.t !== 'e' && L.esRecord(ej.tipo, s, [...todas, ...(todas.length ? x.series.slice(0, j).filter((y) => y.hecha) : [])]);
+  return html`<li class="fila-serie ${s.hecha ? 'hecha' : ''} ${rec ? 'rec' : ''} ${s.t === 'E' ? 'abre' : ''}">
+    <button class="num t${s.t}" data-a="menu-serie" data-i="${i}" data-j="${j}" aria-label="Serie ${j + 1}, ${L.TIPOS_SERIE[s.t]}. ${tramo ? 'Borrar' : 'Cambiar tipo o borrar'}">${tramo ? L.posicionTramo(x.series, j) + 1 : s.t === 'N' ? L.cuentan(hasta) : s.t}</button>
     <span class="antes">${rec ? html`<span class="medalla">${IC.trofeo}Récord</span>` : ant ? (ej.tipo === 'corporal' && !ant.kg ? `${ant.reps} rep.` : `${L.num(ant.kg)} × ${ant.reps}`) : '–'}</span>
     ${celda('kg', 'Peso')}${celda('reps', 'Repeticiones')}
     <button class="visto" data-a="visto" data-i="${i}" data-j="${j}" aria-pressed="${String(s.hecha)}" aria-label="Serie ${j + 1} hecha">${IC.hecho}</button></li>`;
 }
 
 const botonUni = (ej, accion, i) => L.admiteUni(ej) && html`<button class="lado" data-a="${accion}" data-i="${i}" aria-pressed="${String(!!ej.uni)}">${ej.uni && IC.hecho}Unilateral</button>`;
+const botonEsc = (x, accion, i) => html`<button class="lado" data-a="${accion}" data-i="${i}" aria-pressed="${String(!!x.esc)}">${x.esc && IC.hecho}Escalera</button>`;
 function bloque(e, x, i, ui) {
-  const ej = L.buscarEjercicio(e, x.ej), ultimas = ultimasDe(e, x.ej);
+  const ej = L.buscarEjercicio(e, x.ej), ultimas = ultimasDe(e, x);
   const p = L.propuesta(ej.tipo, { ...x, series: x.objetivo }, ultimas);
   const todas = L.historial(e, x.ej, e.activa.inicio).flatMap((h) => h.series);
   const listo = x.series.length > 0 && x.series.every((s) => s.hecha);
   return html`<section class="bloque ${listo ? 'listo' : ''}" id="ej-${i}">
     ${!listo && html`<a class="escena chica" href="#/ejercicio/${encodeURIComponent(x.ej)}" aria-label="Cómo se hace ${ej.nombre}"><svg class="fig" viewBox="0 0 200 200" aria-hidden="true" data-anima="${x.ej}">${crudo(figura(ej, ui.mueve ? fase(performance.now()) : undefined, true))}</svg></a>`}
     <div class="bloque-cab">${listo && html`<a href="#/ejercicio/${encodeURIComponent(x.ej)}" aria-label="Cómo se hace ${ej.nombre}">${mini(ej)}</a>`}
-      <div class="crece"><h2>${ej.nombre}</h2><small>Objetivo: ${x.min} a ${x.max} repeticiones${ej.uni && ` con cada ${L.miembroDe(ej)}`}</small></div>
+      <div class="crece"><h2>${ej.nombre}</h2><small>${x.esc ? `Escalera ${textoEsc(x.esc)}, descanso ${x.esc.desc} s` : `Objetivo: ${x.min} a ${x.max} repeticiones`}${ej.uni && ` con cada ${L.miembroDe(ej)}`}</small></div>
       <button class="redondo" data-a="menu-ejercicio" data-i="${i}" aria-label="Opciones de ${ej.nombre}">${IC.puntos}</button></div>
     ${!e.activa.editaDe && html`<p class="pista ${p.modo}">${p.modo === 'subir' && IC.arriba}${PISTA[p.modo](x, p)}</p>`}
     ${e.notas[x.ej] && html`<button class="apunte" data-a="nota" data-i="${i}">${IC.nota}${e.notas[x.ej]}</button>`}
-    <button class="descanso" data-a="descanso" data-i="${i}">${IC.reloj}${x.desc ? `Descanso ${L.crono(x.desc * 1000)}` : 'Sin descanso'}</button>${botonUni(ej, 'unilateral', i)}
+    <div class="ajustes-ej"><button class="descanso" data-a="descanso" data-i="${i}">${IC.reloj}${x.desc ? `${x.esc ? 'Al acabarla' : 'Descanso'} ${L.crono(x.desc * 1000)}` : 'Sin descanso'}</button>${botonUni(ej, 'unilateral', i)}${botonEsc(x, 'escalera', i)}</div>
     <div class="fila-serie rotulos" aria-hidden="true"><span>Serie</span><span>Anterior</span><span>${ej.tipo === 'corporal' ? '+ kg' : 'kg'}</span><span>Rep.</span><span></span></div>
     <ol>${x.series.map((s, j) => filaSerie(e, x, i, j, ui, ultimas, todas))}</ol>
-    <button class="anadir" data-a="otra-serie" data-i="${i}">${IC.mas}Añadir serie</button></section>`;
+    ${x.esc && x.series.some((s) => L.esTramo(s) && !s.hecha) && html`<button class="boton" data-a="escalera-hecha" data-i="${i}">${IC.hecho}Escalera entera hecha</button>`}
+    <button class="anadir" data-a="otra-serie" data-i="${i}">${IC.mas}${x.esc ? 'Añadir otra escalera' : 'Añadir serie'}</button></section>`;
 }
 
 const pendientes = (a) => a.ejercicios.some((x) => x.series.some((s) => !s.hecha));
 export const cifrasEntreno = (e, ahora) => {
   const a = e.activa, t = L.totales(e, [{ inicio: 0, fin: 0, ejercicios: a.ejercicios.map((x) => ({ ej: x.ej, series: x.series.filter((s) => s.hecha) })) }]);
-  const total = a.ejercicios.reduce((n, x) => n + L.efectivas(x.series).length, 0);
+  const total = a.ejercicios.reduce((n, x) => n + L.cuentan(x.series), 0);
   return html`<div><dt>Tiempo</dt><dd id="reloj">${a.editaDe ? L.duracion(a.fin - a.inicio) : L.crono(ahora - a.inicio)}</dd></div><div><dt>Volumen</dt><dd>${L.num(t.kilos)} kg</dd></div><div><dt>Series</dt><dd>${t.series} de ${total}</dd></div>`;
 };
 export function entreno(e, ui, ahora) {
@@ -236,7 +241,8 @@ export function programa(e, id) {
     <button class="boton principal" data-a="usar-programa" data-id="${id}">Usar este programa</button>
     ${[...new Set(p.orden)].map((rid) => { const r = p.rutinas.find((x) => x.id === rid); return html`<section class="tarjeta"><div class="titulo"><div><h2>${r.nombre}</h2><small>${r.lema}</small></div></div><ul class="plan">${r.ejercicios.map((x) => filaPlan(e, x))}</ul></section>`; })}`;
 }
-const filaPlan = (e, x) => { const ej = L.buscarEjercicio(e, x.ej); return html`<li><a href="#/ejercicio/${encodeURIComponent(x.ej)}">${mini(ej)}<span class="crece">${ej.nombre}<small>${x.series} series de ${x.min} a ${x.max}</small></span></a></li>`; };
+const textoPlan = (x) => (x.esc ? `${plural(x.series, 'escalera', 'escaleras')} ${textoEsc(x.esc)}` : `${plural(x.series, 'serie', 'series')} de ${x.min} a ${x.max}`);
+const filaPlan = (e, x) => { const ej = L.buscarEjercicio(e, x.ej); return html`<li><a href="#/ejercicio/${encodeURIComponent(x.ej)}">${mini(ej)}<span class="crece">${ej.nombre}<small>${textoPlan(x)}</small></span></a></li>`; };
 
 const mover = (que, i, n, nombre) => html`<span class="mover">
   <button class="redondo" data-a="${que}-mover" data-i="${i}" data-s="-1" aria-label="Subir ${nombre}" ${si(i === 0, 'disabled')}>${IC.arriba}</button>
@@ -259,7 +265,7 @@ export function rutina(e, ui, id) {
   const campo = (i, c, v, t) => html`<label>${t}<input type="text" inputmode="numeric" autocomplete="off" data-c="objetivo" data-i="${i}" data-campo="${c}" value="${v}"></label>`;
   return html`${cab('Editar rutina', html`<button class="boton mini-b principal" data-a="editar-rutina">Listo</button>`)}
     <label class="campo">Nombre<input id="r-nombre" type="text" maxlength="40" autocomplete="off" data-c="r-nombre" value="${r.nombre}"></label>
-    ${r.ejercicios.map((x, i) => { const ej = L.buscarEjercicio(e, x.ej); return html`<section class="tarjeta edita-ej"><div class="linea">${mini(ej)}<h2 class="crece">${ej.nombre}</h2></div><div class="objetivo">${campo(i, 'series', x.series, 'Series')}${campo(i, 'min', x.min, 'Rep. mín.')}${campo(i, 'max', x.max, 'Rep. máx.')}${campo(i, 'desc', x.desc, 'Desc. (s)')}</div>${botonUni(ej, 'rej-uni', i)}${mover('rej', i, r.ejercicios.length, ej.nombre)}</section>`; })}
+    ${r.ejercicios.map((x, i) => { const ej = L.buscarEjercicio(e, x.ej); return html`<section class="tarjeta edita-ej"><div class="linea">${mini(ej)}<h2 class="crece">${ej.nombre}</h2></div><div class="objetivo">${campo(i, 'series', x.series, 'Series')}${campo(i, 'min', x.min, 'Rep. mín.')}${campo(i, 'max', x.max, 'Rep. máx.')}${campo(i, 'desc', x.desc, 'Desc. (s)')}</div><div class="ajustes-ej">${botonUni(ej, 'rej-uni', i)}${botonEsc(x, 'rej-esc', i)}</div>${x.esc && html`<p class="nota">${textoPlan(x)}, con ${x.esc.desc} s entre tramos.</p>`}${mover('rej', i, r.ejercicios.length, ej.nombre)}</section>`; })}
     <button class="boton" data-a="rej-anadir">${IC.mas}Añadir ejercicio</button><button class="texto peligro" data-a="borrar-rutina">Borrar rutina</button>`;
 }
 
@@ -274,6 +280,10 @@ export const biblioteca = (e, ui) => {
   const l = L.filtrarEjercicios(e, ui.busca, ui.grupo);
   return l.length ? html`${l.map((x) => html`<a href="#/ejercicio/${encodeURIComponent(x.id)}">${crudo(figura(x))}<b>${x.nombre}</b><small>${TIPOS[x.tipo].nombre}</small></a>`)}` : html`<p class="vacio">No hay ninguno con ese nombre.</p>`;
 };
+function seriesHechas(tipo, series) {
+  let n = 0;
+  return L.agrupar(series).map((s) => { if (s.t !== 'C') n++; return html`<li class="${s.lista.length > 1 ? 'larga' : ''}"><span class="num t${s.t}">${s.t === 'N' ? n : s.t.toUpperCase()}</span>${s.lista.length > 1 ? L.textoSerie(tipo, { kg: s.kg, reps: s.lista.join('-') }) : L.textoSerie(tipo, s)}</li>`; });
+}
 export function ejercicio(e, ui, id) {
   const ej = L.buscarEjercicio(e, id);
   if (!L.existeEjercicio(e, id)) return null;
@@ -289,7 +299,7 @@ export function ejercicio(e, ui, id) {
       ${L.admiteUni(ej) && html`<a class="boton" href="#/ejercicio/${encodeURIComponent(L.cambiarLado(id))}">${ej.uni ? 'Ver el normal' : `Ver unilateral, a ${L.miembroDe(ej) === 'pierna' ? 'una pierna' : 'un brazo'}`}</a>`}`
       : !h.length ? html`<p class="vacio">Aparecerá aquí cuando lo hagas en un entreno.</p>`
         : pest === 'progreso' ? progresoEj(e, ui, ej, h)
-          : html`<ul class="hist">${[...h].reverse().map((x) => html`<li class="tarjeta"><a href="#/sesion/${x.sesion.id}"><b>${x.sesion.nombre}</b><small>${fechaLarga(x.sesion.inicio)}</small></a><ol>${x.series.map((s) => html`<li><span class="num t${s.t}">${s.t === 'N' ? '' : s.t}</span>${L.textoSerie(ej.tipo, s)}</li>`)}</ol></li>`)}</ul>`}`;
+          : html`<ul class="hist">${[...h].reverse().map((x) => html`<li class="tarjeta"><a href="#/sesion/${x.sesion.id}"><b>${x.sesion.nombre}</b><small>${fechaLarga(x.sesion.inicio)}</small></a><ol>${seriesHechas(ej.tipo, x.series)}</ol></li>`)}</ul>`}`;
 }
 function progresoEj(e, ui, ej, h) {
   const todas = h.flatMap((x) => x.series), mejor = L.mejorSerie(ej.tipo, todas), pes = L.masPesada(todas);
@@ -355,7 +365,7 @@ export function sesion(e, id) {
   const r = L.resumen(e, s);
   return html`${cab(s.nombre)}<p class="nota">${fechaLarga(s.inicio)}</p><div class="mapa-grande">${mapa(L.seriesPorMusculo(e, s.ejercicios))}</div>
     <dl class="cifras fila-cifras"><div><dt>Tiempo</dt><dd>${L.duracion(r.ms)}</dd></div><div><dt>Volumen</dt><dd>${L.num(r.kilos)} kg</dd></div><div><dt>Récords</dt><dd>${r.records.length}</dd></div></dl>
-    ${s.ejercicios.map((x) => { const ej = L.buscarEjercicio(e, x.ej); return html`<section class="tarjeta"><a class="linea" href="#/ejercicio/${encodeURIComponent(x.ej)}">${mini(ej)}<h2 class="crece">${ej.nombre}</h2></a><ol class="series-hechas">${x.series.map((y, j) => html`<li><span class="num t${y.t}">${y.t === 'N' ? L.efectivas(x.series.slice(0, j + 1)).length : y.t}</span>${L.textoSerie(ej.tipo, y)}</li>`)}</ol></section>`; })}
+    ${s.ejercicios.map((x) => { const ej = L.buscarEjercicio(e, x.ej); return html`<section class="tarjeta"><a class="linea" href="#/ejercicio/${encodeURIComponent(x.ej)}">${mini(ej)}<h2 class="crece">${ej.nombre}</h2></a><ol class="series-hechas">${seriesHechas(ej.tipo, x.series)}</ol></section>`; })}
     <button class="boton" data-a="corregir" data-id="${id}">Corregir</button><button class="texto peligro" data-a="borrar-sesion" data-id="${id}">Borrar entreno</button>`;
 }
 export function logros(e, ahora) {
@@ -441,6 +451,14 @@ export const crear = (nombre, grupo) => html`<div><h2>Ejercicio propio</h2><labe
   <label class="campo">Músculo<select id="c-grupo">${Object.entries(GRUPOS).map(([g, x]) => html`<option value="${g}" ${si(g === grupo, 'selected')}>${x.nombre}</option>`)}</select></label>
   <label class="campo">Se hace con<select id="c-tipo">${Object.entries(TIPOS).map(([k, t]) => html`<option value="${k}">${t.nombre}</option>`)}</select></label>
   <button class="boton principal" data-a="guardar-ejercicio">Crear</button><button class="boton" data-a="cerrar">Cancelar</button></div>`;
+export const verEscalera = (c) => { const t = L.tramosDe(c); return `${t.join(', ')}: ${t.reduce((a, b) => a + b, 0)} repeticiones en total.`; };
+export function escalera(x) {
+  const c = x.esc ?? { de: 3, a: 7, desc: 15 }, n = (id, t, v) => html`<label>${t}<input id="${id}" type="text" inputmode="numeric" autocomplete="off" maxlength="3" data-c="escalera" value="${v}"></label>`;
+  return html`<form method="dialog"><h2>Escalera</h2><p class="nota">Tramos seguidos con el mismo peso y casi sin descanso. Toda la escalera cuenta como una serie.</p>
+    <div class="objetivo">${n('e-de', 'Empieza en', c.de)}${n('e-a', 'Acaba en', c.a)}${n('e-desc', 'Descanso (s)', c.desc)}${n('e-veces', 'Escaleras', x.esc ? x.veces : 1)}</div>
+    <p class="nota" id="e-ver">${verEscalera(c)}</p>
+    <button class="boton principal" value="si">${x.esc ? 'Cambiar' : 'Poner escalera'}</button>${x.esc && html`<button class="boton" value="quitar">Quitar escalera</button>`}<button class="boton" value="">Cancelar</button></form>`;
+}
 export const pedirNumero = (o) => html`<form method="dialog"><h2>${o.titulo}</h2>${o.texto && html`<p class="nota">${o.texto}</p>`}<div class="numero"><button type="button" data-a="numero" data-s="-0.1" aria-label="Bajar">${IC.menos}</button><label><input id="n-valor" type="text" inputmode="decimal" autocomplete="off" value="${L.num(o.valor, 1)}" placeholder="0" aria-label="${o.titulo}"><span>kg</span></label><button type="button" data-a="numero" data-s="0.1" aria-label="Subir">${IC.mas}</button></div><button class="boton principal" value="si">Guardar</button>${o.quitar && html`<button class="boton" value="quitar">${o.quitar}</button>`}</form>`;
 export const pedirTexto = (o) => html`<form method="dialog"><h2>${o.titulo}</h2><p class="nota">${o.texto}</p><textarea id="n-texto" rows="4" maxlength="300" aria-label="${o.titulo}">${o.valor}</textarea><button class="boton principal" value="si">Guardar</button></form>`;
 const COLOR = { 25: ['#d13b40', 92], 20: ['#3f7fd6', 92], 15: ['#d9a514', 82], 10: ['#1c8a55', 70], 5: ['#e8e6e1', 54], 2.5: ['#565b66', 44], 1.25: ['#9aa0aa', 34] };
