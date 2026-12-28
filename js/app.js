@@ -253,8 +253,8 @@ function marcar(i, j) {
   const record = antes.length && s.t !== 'e' && L.esRecord(tipo, s, [...antes, ...x.series.filter((y, k) => k < j && y.hecha)]);
   const quedan = a.ejercicios.some((y) => y.series.some((z) => !z.hecha));
   const sig = x.series[j + 1], seg = x.esc && sig?.t === 'e' && !sig.hecha ? x.esc.desc : s.t === 'C' ? Math.min(45, x.desc) : x.desc;
-  if (!a.editaDe && seg && quedan) { a.descanso = { fin: Date.now() + seg * 1000, total: seg * 1000 }; $('descanso').hidden = true; }
-  if (!quedan) a.descanso = null;
+  if (e.ajustes.auto && !a.editaDe && seg && quedan) { a.descanso = { fin: Date.now() + seg * 1000, total: seg * 1000 }; $('descanso').hidden = true; }
+  if (!quedan && e.ajustes.auto) a.descanso = null;
   guardar();
   ui.tecla = null;
   pintarTeclado();
@@ -429,6 +429,15 @@ const acciones = {
   nota: (d) => editarNota(e.activa.ejercicios[+d.i].ej),
   descanso: async (d) => {
     const x = e.activa.ejercicios[+d.i];
+    if (!e.ajustes.auto) {
+      const v = +await esperar(V.opciones('¿Cuánto tiempo?', [15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300].map((n) => ({ v: n, t: L.crono(n * 1000), activa: e.ajustes.cuenta === n }))));
+      if (!v || !e.activa) return;
+      e.ajustes.cuenta = v;
+      e.activa.descanso = { fin: Date.now() + v * 1000, total: v * 1000 };
+      $('descanso').hidden = true;
+      guardar();
+      return latir();
+    }
     const v = await esperar(V.opciones('Descanso entre series', [0, 15, 30, 45, 60, 75, 90, 120, 150, 180, 240].map((n) => ({ v: n, t: n ? L.crono(n * 1000) : 'Sin descanso', activa: x.desc === n }))));
     if (v === '') return;
     x.desc = +v;
@@ -531,6 +540,7 @@ const acciones = {
   numero: (d) => { const c = $('n-valor'); c.value = L.num(Math.max(0, Math.round(((L.leerNumero(c.value) ?? 75) + +d.s) * 10) / 10), 1); },
   meta: (d) => { e.ajustes.meta = +d.v; cambio(); },
   barra: (d) => { e.ajustes.barra = +d.v; cambio(); },
+  auto: (d) => { e.ajustes.auto = d.v === 'true'; cambio(); },
   mover: (d) => { e.ajustes.mover = d.v === 'true'; cambio(); },
   sonido: (d) => { e.ajustes.sonido = d.v === 'true'; cambio(); if (e.ajustes.sonido) pitar(); },
   exportar,

@@ -172,7 +172,7 @@ function bloque(e, x, i, ui) {
       <button class="redondo" data-a="menu-ejercicio" data-i="${i}" aria-label="Opciones de ${ej.nombre}">${IC.puntos}</button></div>
     ${!e.activa.editaDe && html`<p class="pista ${p.modo}">${p.modo === 'subir' && IC.arriba}${PISTA[p.modo](x, p)}</p>`}
     ${e.notas[x.ej] && html`<button class="apunte" data-a="nota" data-i="${i}">${IC.nota}${e.notas[x.ej]}</button>`}
-    <div class="ajustes-ej"><button class="descanso" data-a="descanso" data-i="${i}">${IC.reloj}${x.desc ? `${x.esc ? 'Al acabarla' : 'Descanso'} ${L.crono(x.desc * 1000)}` : 'Sin descanso'}</button>${botonUni(ej, 'unilateral', i)}${botonEsc(x, 'escalera', i)}</div>
+    <div class="ajustes-ej"><button class="descanso" data-a="descanso" data-i="${i}">${IC.reloj}${!e.ajustes.auto ? 'Cuenta atrás' : x.desc ? `${x.esc ? 'Al acabarla' : 'Descanso'} ${L.crono(x.desc * 1000)}` : 'Sin descanso'}</button>${botonUni(ej, 'unilateral', i)}${botonEsc(x, 'escalera', i)}</div>
     <div class="fila-serie rotulos" aria-hidden="true"><span>Serie</span><span>Anterior</span><span>${ej.tipo === 'corporal' ? '+ kg' : 'kg'}</span><span>Rep.</span><span></span></div>
     <ol>${x.series.map((s, j) => filaSerie(e, x, i, j, ui, ultimas, todas))}</ol>
     ${x.esc && x.series.some((s) => L.esTramo(s) && !s.hecha) && html`<button class="boton" data-a="escalera-hecha" data-i="${i}">${IC.hecho}Escalera entera hecha</button>`}
@@ -380,6 +380,7 @@ export function ajustes(e, ui, ahora) {
   return html`${cab('Ajustes')}
     <section class="tarjeta"><h2>Entrenos por semana</h2>${chips('meta', [2, 3, 4, 5, 6].map((n) => [n, n]), e.ajustes.meta, 'Meta semanal')}</section>
     <section class="tarjeta"><h2>Peso de la barra</h2><p class="nota">Para calcular los discos y el calentamiento.</p>${chips('barra', [[20, '20 kg'], [15, '15 kg'], [10, '10 kg']], e.ajustes.barra, 'Peso de la barra')}</section>
+    <section class="tarjeta"><h2>Cuenta atrás del descanso</h2>${chips('auto', [[false, 'Solo si la pongo yo'], [true, 'Sola en cada serie']], e.ajustes.auto, 'Cuenta atrás')}</section>
     <section class="tarjeta"><h2>Aviso del descanso</h2>${chips('sonido', [[true, 'Sonido y vibración'], [false, 'Solo vibración']], e.ajustes.sonido, 'Aviso')}</section>
     <section class="tarjeta"><h2>Dibujos de los ejercicios</h2>${chips('mover', [[true, 'En movimiento'], [false, 'Quietos']], ui.mueve, 'Dibujos')}</section>
     <section class="tarjeta"><h2>Copia de seguridad</h2><p class="nota">Tus datos solo están en este móvil. Guarda una copia de vez en cuando por si lo pierdes o lo cambias. ${e.ultimaCopia ? `Última copia: ${L.haceCuanto(e.ultimaCopia, ahora)}.` : 'Todavía no has guardado ninguna.'}</p>
