@@ -105,7 +105,7 @@ export function inicio(e, ui, ahora) {
       })}</div></section>`}
     <a class="tarjeta enlace" href="#/progreso/cuerpo"><div class="titulo"><h2>Peso corporal</h2>${IC.sigue}</div>
       ${pesos.length ? html`<div class="pesito"><p><b class="grande">${L.num(pesos.at(-1).media, 1)}</b> kg de tendencia</p>${chispa(pesos.map((p) => p.media))}</div>` : html`<p class="nota">Apúntalo para ver si bajas de verdad, sin que te engañe el agua de un día.</p>`}</a>
-    ${ult && html`<section><div class="titulo"><h2>Último entreno</h2></div>${tarjetaSesion(e, ult, ahora)}</section>`}
+    ${ult && html`<section><div class="titulo"><h2>Último entreno</h2><a class="accion" href="#/historial">Ver todos</a></div>${tarjetaSesion(e, ult, ahora)}</section>`}
     ${pide && html`<p class="recuerdo">Tus datos solo están en este móvil. <a href="#/ajustes">Guarda una copia</a></p>`}`;
 }
 const racha = L.racha;
@@ -242,9 +242,30 @@ export function fin(e, ui, id, ahora) {
 }
 
 /* ---------- Rutinas ---------- */
-export function rutinas(e) {
-  const cabecera = cab('Rutinas', html`<button class="redondo" data-a="nueva-rutina" aria-label="Nueva rutina">${IC.mas}</button>`, false);
-  if (!e.rutinas.length) return html`${cabecera}<div class="vacio"><p>No tienes ninguna rutina. Créala tú desde cero, con los ejercicios que quieras.</p><button class="boton principal" data-a="nueva-rutina">${IC.mas}Crear rutina</button><p class="nota">También puedes guardar un entreno como rutina al terminarlo.</p></div>`;
+// Lo primero de la pantalla: lo que ha hecho cada día, que no es lo mismo que una rutina.
+function historialFijo(e, ahora) {
+  const l = [...e.sesiones].sort((a, b) => b.inicio - a.inicio), n = l.length;
+  return html`<section class="tarjeta fijo"><div class="titulo"><h2>Historial de entrenos</h2>${n > 0 && html`<span class="dato"><b>${L.num(n)}</b> ${n === 1 ? 'guardado' : 'guardados'}</span>`}</div>
+    ${n ? html`<ul class="dias">${l.slice(0, 3).map((s) => html`<li><a href="#/sesion/${s.id}">${sello(s)}<span class="crece"><b>${s.nombre}</b><small>${mayus(L.haceCuanto(s.inicio, ahora))}, ${s.ejercicios.length} ${ejs(s)}, ${plural(s.ejercicios.reduce((t, x) => t + L.cuentan(x.series), 0), 'serie', 'series')}</small></span>${IC.sigue}</a></li>`)}</ul><a class="boton principal" href="#/historial">Ver todo el historial</a>`
+      : html`<p class="nota">Aquí se guarda solo cada entreno que termines, con sus ejercicios y sus series.</p>`}</section>`;
+}
+const sello = (s) => html`<span class="sello"><b>${new Date(s.inicio).getDate()}</b><small>${fmt({ month: 'short' }).format(s.inicio).replace('.', '')}</small></span>`;
+// Todos los entrenos, por meses, con lo que se hizo en cada uno.
+function dia(e, s) {
+  const r = L.resumen(e, s);
+  return html`<a class="tarjeta enlace hecho" href="#/sesion/${s.id}"><div class="hecho-cab">${sello(s)}<div class="crece"><h3>${s.nombre}</h3><small>${mayus(fmt({ weekday: 'long' }).format(s.inicio))}, ${L.duracion(r.ms)}, ${plural(r.series, 'serie', 'series')}</small></div>${r.records.length > 0 && html`<span class="medalla" aria-label="${plural(r.records.length, 'récord', 'récords')}">${IC.trofeo}${r.records.length}</span>`}</div>
+    <ul>${s.ejercicios.map((x) => { const ej = L.buscarEjercicio(e, x.ej), m = L.mejorSerie(ej.tipo, x.series); return html`<li><span class="crece">${ej.nombre}<small>${plural(L.cuentan(x.series), 'serie', 'series')}</small></span>${m && html`<b>${L.textoSerie(ej.tipo, m)}</b>`}</li>`; })}</ul></a>`;
+}
+function porMeses(e, ui) {
+  const o = [...e.sesiones].sort((a, b) => b.inicio - a.inicio), l = ui.todo ? o : o.slice(0, 15);
+  if (!o.length) return html`<p class="vacio">Todavía no has guardado ningún entreno. Se guardan solos cada vez que pulsas Terminar.</p>`;
+  return html`${l.map((s, i) => html`${(!i || L.inicioMes(l[i - 1].inicio) !== L.inicioMes(s.inicio)) && html`<h3 class="apartado">${nombreMes(s.inicio)}</h3>`}${dia(e, s)}`)}${o.length > l.length && html`<button class="boton" data-a="todo">Ver los ${L.num(o.length)} entrenos</button>`}`;
+}
+export const historial = (e, ui) => html`${cab('Historial de entrenos')}${e.sesiones.length > 0 && html`<p class="nota">A la derecha, tu mejor serie de cada ejercicio. Toca un entreno para verlo entero.</p>`}${porMeses(e, ui)}`;
+
+export function rutinas(e, ahora) {
+  const cabecera = html`${cab('Rutinas', html`<button class="redondo" data-a="nueva-rutina" aria-label="Nueva rutina">${IC.mas}</button>`, false)}${historialFijo(e, ahora)}<div class="titulo mis"><h2>Mis rutinas</h2></div>`;
+  if (!e.rutinas.length) return html`${cabecera}<p class="nota">Una rutina es un entreno que guardas para repetirlo. No tienes ninguna.</p><button class="boton" data-a="nueva-rutina">${IC.mas}Crear rutina</button><p class="nota centro">También puedes guardar un entreno como rutina al terminarlo.</p>`;
   const orden = e.rotacion.map((id) => e.rutinas.find((r) => r.id === id)).filter(Boolean), toca = L.rutinaQueToca(e);
   return html`${cabecera}
     <section>${e.rutinas.map((r) => html`<article class="tarjeta rut"><a href="#/rutina/${r.id}">${mapa(L.seriesPorMusculo(e, r.ejercicios))}<div class="crece"><h2>${r.nombre}</h2><small>${r.lema || gruposDe(e, r.ejercicios).join(', ')}</small>
@@ -390,10 +411,7 @@ function evolucionSvg(p, unidad) {
   return html`<svg class="grafica" viewBox="0 0 ${w} ${h}" role="img" aria-label="De ${L.num(p[0].v, 1)} a ${L.num(p.at(-1).v, 1)} ${unidad} en ${p.length} medidas">${t.map((v) => html`<line class="reja" x1="${x0}" x2="${w}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ejey" x="${x0 - 6}" y="${Y(v) + 4}">${L.num(v)}</text>`)}
     <polyline class="trazo" points="${p.map((q) => `${X(q).toFixed(1)},${Y(q.v).toFixed(1)}`).join(' ')}"/>${p.map((q) => html`<circle class="punto" cx="${X(q).toFixed(1)}" cy="${Y(q.v).toFixed(1)}" r="4"/>`)}<text class="ejex ini" x="${x0}" y="${h - 5}">${fechaCorta(p[0].t)}</text><text class="ejex fin" x="${w}" y="${h - 5}">${fechaCorta(p.at(-1).t)}</text></svg>`;
 }
-function listado(e, ui, ahora) {
-  const o = [...e.sesiones].sort((a, b) => b.inicio - a.inicio), l = ui.todo ? o : o.slice(0, 12);
-  return o.length ? html`<section>${l.map((s) => tarjetaSesion(e, s, ahora))}${o.length > l.length && html`<button class="boton" data-a="todo">Ver los ${o.length} entrenos</button>`}</section>` : html`<p class="vacio">Todavía no has guardado ningún entreno.</p>`;
-}
+const listado = (e, ui) => porMeses(e, ui);
 export function sesion(e, id) {
   const s = e.sesiones.find((x) => x.id === id);
   if (!s) return null;

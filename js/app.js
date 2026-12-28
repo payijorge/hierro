@@ -68,7 +68,7 @@ function pintar() {
   const v = {
     '': () => V.inicio(e, ui, ahora), entreno: () => e.activa && V.entreno(e, ui, ahora), fin: () => V.fin(e, ui, id, ahora),
     recuperacion: () => V.recuperacion(e, ahora), logros: () => V.logros(e, ahora), calorias: () => V.comoCalorias(e, ahora),
-    rutinas: () => V.rutinas(e), rutina: () => V.rutina(e, ui, id), orden: () => V.orden(e),
+    rutinas: () => V.rutinas(e, ahora), historial: () => V.historial(e, ui), rutina: () => V.rutina(e, ui, id), orden: () => V.orden(e),
     progreso: () => V.progreso(e, ui, id, ahora), sesion: () => V.sesion(e, id),
     ejercicios: () => V.ejercicios(e, ui), ejercicio: () => V.ejercicio(e, ui, id), ajustes: () => V.ajustes(e, ui, ahora),
   }[ruta]?.();
@@ -96,7 +96,7 @@ function pintar() {
 }
 addEventListener('hashchange', () => { navegado = true; if (dialogo.open) dialogo.close(); pintar(); });
 addEventListener('scroll', () => { if (rutaAnterior !== null) alturas.set(rutaAnterior, scrollY); }, { passive: true });
-const volver = () => { if (navegado) history.back(); else cambiarPor({ rutina: 'rutinas', orden: 'rutinas', ejercicio: 'ejercicios', sesion: 'progreso' }[partes()[0]] ?? ''); };
+const volver = () => { if (navegado) history.back(); else cambiarPor({ rutina: 'rutinas', orden: 'rutinas', ejercicio: 'ejercicios', sesion: 'historial', historial: 'rutinas' }[partes()[0]] ?? ''); };
 const medirPie = () => document.documentElement.style.setProperty('--pie', `${$('pie').offsetHeight}px`);
 new ResizeObserver(medirPie).observe($('pie'));
 
@@ -299,7 +299,7 @@ async function terminar() {
   const hoy = a.ejercicios.map(L.comoPlan);
   e = L.cerrarActiva(e, Date.now());
   guardar();
-  if (editaDe) { avisar('Cambios guardados'); return cambiarPor(e.sesiones.some((s) => s.id === id) ? 'sesion/' + id : 'progreso/historial'); }
+  if (editaDe) { avisar('Cambios guardados'); return cambiarPor(e.sesiones.some((s) => s.id === id) ? 'sesion/' + id : 'historial'); }
   ui.cambios = rut && firma(hoy) !== firma(rut.ejercicios) ? { id: rut.id, nombre: rut.nombre, ejercicios: hoy } : null;
   cambiarPor('fin/' + id);
 }
@@ -509,7 +509,7 @@ const acciones = {
     if (!await confirmar('¿Borrar este entreno?', 'También desaparece de tu progreso.', 'Borrar entreno', 'Dejarlo')) return;
     e.sesiones = e.sesiones.filter((s) => s.id !== d.id);
     guardar();
-    cambiarPor('progreso/historial');
+    volver();
   },
   pesarse: async () => {
     const n = await esperar(V.pedirNumero({ titulo: 'Tu peso hoy', valor: [...e.pesos].sort((a, b) => a.t - b.t).at(-1)?.kg }), leerPeso);
