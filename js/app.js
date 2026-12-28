@@ -43,7 +43,23 @@ history.scrollRestoration = 'manual';
 let rutaAnterior = null, navegado = false, parar = () => {};
 const alturas = new Map();
 
+// Solo se mueven los dibujos que se están viendo.
+function moverDibujos() {
+  parar();
+  parar = () => {};
+  if (!ui.mueve) return;
+  const activos = new Map(), ojo = new IntersectionObserver((l) => {
+    for (const { target: s, isIntersecting: si } of l) {
+      if (si && !activos.has(s)) activos.set(s, animar(s, L.buscarEjercicio(e, s.dataset.anima)));
+      else if (!si) { activos.get(s)?.(); activos.delete(s); }
+    }
+  });
+  for (const s of vista.querySelectorAll('[data-anima]')) ojo.observe(s);
+  parar = () => { ojo.disconnect(); for (const p of activos.values()) p(); };
+}
 function pintar() {
+  // Lo que diga Ajustes; si no ha elegido, lo que diga el móvil.
+  ui.mueve = e.ajustes.mover ?? !quieto.matches;
   const [ruta, id] = partes(), ahora = Date.now();
   if (ruta !== 'entreno') ui.tecla = null;
   if (ruta !== 'fin') ui.cambios = null;
@@ -59,11 +75,9 @@ function pintar() {
   const clave = `${ruta}/${id ?? ''}`, misma = clave === rutaAnterior;
   const foco = misma && document.activeElement?.id;
   const carriles = misma ? [...vista.querySelectorAll('.carril')].map((x) => x.scrollLeft) : [];
-  parar();
   vista.innerHTML = v;
   vista.querySelectorAll('.carril').forEach((x, i) => { x.scrollLeft = carriles[i] || 0; });
-  const svg = vista.querySelector('[data-anima]');
-  parar = svg ? animar(svg, L.buscarEjercicio(e, svg.dataset.anima)) : () => {};
+  moverDibujos();
   $('menu').innerHTML = V.menu(ruta, e);
   document.body.classList.toggle('sin-menu', !['', 'rutinas', 'progreso', 'ejercicios'].includes(ruta));
   $('mini').hidden = !e.activa || ruta === 'entreno' || ruta === 'fin';
@@ -171,6 +185,7 @@ function pintarBloque(i) {
   $('cifras').innerHTML = V.cifrasEntreno(e, Date.now());
   $('anadir-ej').replaceWith(nuevo.content.getElementById('anadir-ej'));
   vista.querySelector('.fija .barra').replaceWith(nuevo.content.querySelector('.fija .barra'));
+  moverDibujos();
 }
 function pintarTeclado() {
   const t = $('teclado');
@@ -477,6 +492,7 @@ const acciones = {
   numero: (d) => { const c = $('n-valor'); c.value = L.num(Math.max(0, Math.round(((L.leerNumero(c.value) ?? 75) + +d.s) * 10) / 10), 1); },
   meta: (d) => { e.ajustes.meta = +d.v; cambio(); },
   barra: (d) => { e.ajustes.barra = +d.v; cambio(); },
+  mover: (d) => { e.ajustes.mover = d.v === 'true'; cambio(); },
   sonido: (d) => { e.ajustes.sonido = d.v === 'true'; cambio(); if (e.ajustes.sonido) pitar(); },
   exportar,
 

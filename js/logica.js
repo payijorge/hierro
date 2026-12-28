@@ -9,7 +9,7 @@ export function estadoInicial() {
   return {
     v: VERSION_DATOS, rutinas: copia(RUTINAS), rotacion: [...ROTACION], cola: [...ROTACION],
     propios: [], sesiones: [], activa: null, pesos: [], notas: {},
-    ajustes: { meta: 4, sonido: true, barra: 20, pesoMeta: null }, ultimaCopia: null,
+    ajustes: { meta: 4, sonido: true, barra: 20, pesoMeta: null, mover: null }, ultimaCopia: null,
   };
 }
 
@@ -420,7 +420,7 @@ export function sanear(d) {
     activa: limpiarActiva(d.activa),
     pesos: arr(d.pesos).filter((p) => p && fecha(p.t) && Number.isFinite(p.kg) && p.kg > 0 && p.kg < 500).map((p) => ({ t: p.t, kg: p.kg })),
     notas: Object.fromEntries(Object.entries(d.notas ?? {}).map(([k, v]) => [k, texto(v, 300)]).filter(([, v]) => v)),
-    ajustes: { meta: entero(aj.meta, 1, 7, 4), sonido: aj.sonido !== false, barra: Number.isFinite(aj.barra) && aj.barra >= 0 ? aj.barra : 20, pesoMeta: Number.isFinite(aj.pesoMeta) && aj.pesoMeta > 0 ? aj.pesoMeta : null },
+    ajustes: { meta: entero(aj.meta, 1, 7, 4), sonido: aj.sonido !== false, mover: typeof aj.mover === 'boolean' ? aj.mover : null, barra: Number.isFinite(aj.barra) && aj.barra >= 0 ? aj.barra : 20, pesoMeta: Number.isFinite(aj.pesoMeta) && aj.pesoMeta > 0 ? aj.pesoMeta : null },
     ultimaCopia: fecha(d.ultimaCopia),
   };
 }

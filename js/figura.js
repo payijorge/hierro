@@ -316,16 +316,17 @@ export function figura(ej, k, contenido = false) {
   return contenido ? dentro : `<svg class="fig" viewBox="0 0 200 200" aria-hidden="true">${dentro}</svg>`;
 }
 
+// Por dónde va el movimiento: sube en 1 s, aguanta y baja más despacio. Todos van a la vez, así no salta al repintar.
+export function fase(t) {
+  const c = (t / 2600) % 1, x = c < 0.36 ? c / 0.36 : c < 0.44 ? 1 : c < 0.94 ? 1 - (c - 0.44) / 0.5 : 0;
+  return x * x * (3 - 2 * x);
+}
 // Mueve un <svg class="fig"> entre las dos posturas. Devuelve la función que lo para.
 export function animar(svg, ej) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
-  let id, t0;
+  let id, antes = 0;
   const paso = (t) => {
-    t0 ??= t;
-    const c = ((t - t0) / 2600) % 1;
-    // Sube en 1 s, aguanta, baja más despacio.
-    const x = c < 0.36 ? c / 0.36 : c < 0.44 ? 1 : c < 0.94 ? 1 - (c - 0.44) / 0.5 : 0;
-    svg.innerHTML = figura(ej, x * x * (3 - 2 * x), true);
+    // A 30 por segundo se ve igual y gasta menos batería.
+    if (t - antes > 30) { antes = t; svg.innerHTML = figura(ej, fase(t), true); }
     id = requestAnimationFrame(paso);
   };
   id = requestAnimationFrame(paso);

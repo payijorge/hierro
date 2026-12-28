@@ -2,7 +2,7 @@
 import { TIPOS, GRUPOS, MUSCULOS, PROGRAMAS, RANGOS } from './datos.js';
 import * as L from './logica.js';
 import { cuerpo, ladoDe } from './cuerpo.js';
-import { figura } from './figura.js';
+import { figura, fase } from './figura.js';
 
 /* ---------- HTML seguro: todo lo que se inserta se escapa salvo otro html`` ---------- */
 class Crudo { constructor(s) { this.s = s; } toString() { return this.s; } }
@@ -37,7 +37,7 @@ const nombreMes = (ms) => mayus(fmt({ month: 'long', year: 'numeric' }).format(m
 const plural = (n, uno, varios) => `${L.num(n)} ${n === 1 ? uno : varios}`;
 const mini = (ej, k) => html`<span class="mini">${crudo(figura(ej, k))}</span>`;
 const cab = (titulo, extra, volver = true) => html`<header class="cab">${volver && html`<button class="redondo" data-a="volver" aria-label="Volver">${IC.atras}</button>`}<h1>${titulo}</h1>${extra}</header>`;
-const chips = (accion, lista, activo, rotulo) => html`<div class="chips" role="group" aria-label="${rotulo}">${lista.map(([v, t]) => html`<button data-a="${accion}" data-v="${v}" aria-pressed="${String(String(v) === String(activo))}">${t}</button>`)}</div>`;
+const chips = (accion, lista, activo, rotulo) => html`<div class="chips" role="group" aria-label="${rotulo}">${lista.map(([v, t]) => html`<button data-a="${accion}" data-v="${String(v)}" aria-pressed="${String(String(v) === String(activo))}">${t}</button>`)}</div>`;
 const gruposDe = (e, ejercicios) => {
   const g = L.seriesGrupo(e, [{ ejercicios: ejercicios.map((x) => ({ ej: x.ej, series: Array.isArray(x.series) ? x.series : Array(x.series).fill({ t: 'N' }) })) }]);
   return Object.entries(g).filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => GRUPOS[k].nombre);
@@ -162,7 +162,8 @@ function bloque(e, x, i, ui) {
   const todas = L.historial(e, x.ej, e.activa.inicio).flatMap((h) => h.series);
   const listo = x.series.length > 0 && x.series.every((s) => s.hecha);
   return html`<section class="bloque ${listo ? 'listo' : ''}" id="ej-${i}">
-    <div class="bloque-cab"><a href="#/ejercicio/${encodeURIComponent(x.ej)}" aria-label="Cómo se hace ${ej.nombre}">${mini(ej)}</a>
+    ${!listo && html`<a class="escena chica" href="#/ejercicio/${encodeURIComponent(x.ej)}" aria-label="Cómo se hace ${ej.nombre}"><svg class="fig" viewBox="0 0 200 200" aria-hidden="true" data-anima="${x.ej}">${crudo(figura(ej, ui.mueve ? fase(performance.now()) : undefined, true))}</svg></a>`}
+    <div class="bloque-cab">${listo && html`<a href="#/ejercicio/${encodeURIComponent(x.ej)}" aria-label="Cómo se hace ${ej.nombre}">${mini(ej)}</a>`}
       <div class="crece"><h2>${ej.nombre}</h2><small>Objetivo: ${x.min} a ${x.max} repeticiones${ej.uni && ` con cada ${L.miembroDe(ej)}`}</small></div>
       <button class="redondo" data-a="menu-ejercicio" data-i="${i}" aria-label="Opciones de ${ej.nombre}">${IC.puntos}</button></div>
     ${!e.activa.editaDe && html`<p class="pista ${p.modo}">${p.modo === 'subir' && IC.arriba}${PISTA[p.modo](x, p)}</p>`}
@@ -370,6 +371,7 @@ export function ajustes(e, ui, ahora) {
     <section class="tarjeta"><h2>Entrenos por semana</h2>${chips('meta', [2, 3, 4, 5, 6].map((n) => [n, n]), e.ajustes.meta, 'Meta semanal')}</section>
     <section class="tarjeta"><h2>Peso de la barra</h2><p class="nota">Para calcular los discos y el calentamiento.</p>${chips('barra', [[20, '20 kg'], [15, '15 kg'], [10, '10 kg']], e.ajustes.barra, 'Peso de la barra')}</section>
     <section class="tarjeta"><h2>Aviso del descanso</h2>${chips('sonido', [[true, 'Sonido y vibración'], [false, 'Solo vibración']], e.ajustes.sonido, 'Aviso')}</section>
+    <section class="tarjeta"><h2>Dibujos de los ejercicios</h2>${chips('mover', [[true, 'En movimiento'], [false, 'Quietos']], ui.mueve, 'Dibujos')}</section>
     <section class="tarjeta"><h2>Copia de seguridad</h2><p class="nota">Tus datos solo están en este móvil. Guarda una copia de vez en cuando por si lo pierdes o lo cambias. ${e.ultimaCopia ? `Última copia: ${L.haceCuanto(e.ultimaCopia, ahora)}.` : 'Todavía no has guardado ninguna.'}</p>
       <button class="boton" data-a="exportar">Guardar copia</button><label class="boton">Recuperar copia<input class="oculto" type="file" accept=".json,application/json" data-c="importar"></label></section>
     <p class="nota centro" id="version"></p>`;
