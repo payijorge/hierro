@@ -13,6 +13,8 @@ export const TIPOS = {
   una: { nombre: 'Una mancuerna', paso: 2, inicio: 8, ayuda: 'kg de la mancuerna' },
   rusa: { nombre: 'Pesa rusa', paso: 4, inicio: 8, ayuda: 'kg de cada pesa' },
   disco: { nombre: 'Disco, balón o saco', paso: 2.5, inicio: 5, ayuda: 'kg del disco, el balón o el saco' },
+  // asiste: los kg son la ayuda de la máquina, así que menos es mejor.
+  asistida: { nombre: 'Máquina asistida', paso: 5, inicio: 20, ayuda: 'kg de ayuda que pones en la máquina', asiste: true },
   // libre: se puede hacer sin poner peso. mide: en vez de repeticiones, segundos o minutos.
   corporal: { nombre: 'Peso corporal', paso: 2.5, inicio: 0, ayuda: 'kg añadidos (0 sin lastre)', libre: true },
   goma: { nombre: 'Goma', paso: 2.5, inicio: 0, ayuda: 'kg de la goma si los sabes (0 si no)', libre: true },

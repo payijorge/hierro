@@ -52,7 +52,8 @@ export const mas = (P) => {
     'flexiones-arquero': dos({ c: [104, 164], t: 82, p: [22, 172], m: [148, 179], m2: [196, 176] }, { c: [106, 144], t: 67, p: [30, 174], m: [150, 179], m2: [174, 178] }, { pie: 60, cab: 2 }),
     'flexiones-palmada': dos({ c: [104, 164], t: 82, p: [22, 172], m: [148, 178] }, { c: [104, 132], t: 60, p: [30, 174], m: [156, 150] }, { pie: 60, cab: 2 }),
     'flexiones-profundas': dos({ c: [104, 164], t: 84, p: [22, 172], m: [146, 168] }, { c: [106, 136], t: 62, p: [32, 174], m: [150, 168] }, { pie: 60, cab: 2, con: 'taco' }),
-    'fondos-asistidos': como('fondos', { con: 'tabla' }),
+    // De rodillas en la plataforma. Al bajar él, suben las placas que le ayudan.
+    'fondos-asistidos': dos({ c: [90, 119], t: 14, p: [52, 165], m: [104, 102] }, { c: [94, 98], t: 6, p: [56, 144], m: [104, 102] }, { pie: 80, mueble: 'paralelasM', con: 'asistida' }),
     'fondos-anillas': dos({ c: [96, 118], t: 16, p: [72, 158], m: [108, 92] }, { c: [98, 92], t: 6, p: [76, 140], m: [106, 97] }, { sinSuelo: 0, con: 'anilla' }),
 
     /* Espalda */
@@ -64,7 +65,7 @@ export const mas = (P) => {
     'dominadas-supinas': dos({ y: 114, m: [22, -52] }, { y: 84, m: [22, -22] }, { v: 'espalda', cuelga: 1, con: 'fija', codo: [0.6, 1], sinSuelo: 1 }),
     'dominadas-neutras': dos({ y: 114, m: [30, -51] }, { y: 84, m: [30, -21] }, { v: 'espalda', cuelga: 1, con: 'fija', codo: [0.6, 1], sinSuelo: 1 }),
     'dominadas-anchas': dos({ y: 108, m: [52, -41] }, { y: 86, m: [52, -19] }, { v: 'espalda', cuelga: 1, con: 'fija', codo: [0.6, 1], sinSuelo: 1 }),
-    'dominadas-asistidas': como('dominadas', { tabla: 1 }),
+    'dominadas-asistidas': dos({ c: [90, 121], t: 2, p: [52, 167], m: [104, 26] }, { c: [86, 91], t: -6, p: [48, 137], m: [104, 26] }, { pie: 80, mueble: 'barraM', con: 'asistida' }),
     'dominadas-negativas': como('dominadas', { k: 1, mueble: 'cajonF' }),
     'muscle-up': dos({ y: 168, m: [30, -52] }, { y: 88, m: [30, 28] }, { v: 'espalda', cuelga: 1, con: 'fija', codo: [0.8, 0.2], sinSuelo: 1, vista: [0.78, 0, -18] }),
     colgarse: dos({ y: 115, m: [30, -52] }, { y: 113, m: [30, -50] }, { v: 'espalda', cuelga: 1, con: 'fija', codo: [0.6, 1], sinSuelo: 1 }),

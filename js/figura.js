@@ -213,6 +213,8 @@ const MUEBLE = {
   bancoH: () => pata([30, 128], [30, 184]) + pata([60, 128], [60, 184]) + cojin([22, 126], [66, 126]),
   bancoR: () => pata([110, 140], [110, 184]) + pata([160, 140], [160, 184]) + cojin([98, 138], [172, 138]),
   romana: () => pata([84, 130], [112, 184]) + pata([40, 176], [130, 184]) + cojin([88, 134], [108, 114], 11),
+  paralelasM: () => torre(174, 10) + pata([80, 105], [172, 105]) + pata([120, 184], [190, 184]),
+  barraM: () => torre(174, 10) + pata([98, 26], [172, 26]) + pata([120, 184], [190, 184]),
   paralelas: () => pata([82, 114], [124, 114]) + pata([122, 114], [122, 184]),
   prensa: () => pata([20, 184], [100, 184]) + pata([96, 176], [170, 96]) + cojin([22, 122], [58, 158]) + cojin([60, 162], [84, 160]),
   hack: () => pata([40, 184], [140, 184]) + pata([36, 28], [112, 176]) + cojin([52, 48], [80, 100], 7),
@@ -261,6 +263,11 @@ function equipo(e, x, p) {
     const b = sum(sum(x.S, x.u, 9), x.f, 1), z = sum(sum(b, x.f, -26), x.u, 2);
     medio += `<path class="pal" d="M${P(z)}L${P(b)}"/>`; delante += `<path class="coj" stroke-width="7" d="M${P(sum(b, x.f, -8))}L${P(sum(b, x.f, 7))}"/>`;
     if (e.carga) detras += disco(z[0], z[1], 15);
+  }
+  if (e.con === 'asistida') {
+    const k = x.rodilla, y = 279 - k[1];
+    medio += cojin([x.pie[0] - 2, k[1] + 11], [k[0] + 8, k[1] + 11], 8) + `<path class="pal" d="M${P([k[0] + 8, k[1] + 11])}L${P([172, k[1] + 11])}"/>`;
+    detras += polea([174, 14]) + cable([174, 18], [174, y]) + [0, 7, 14, 21].map((d) => `<rect class="dis" x="161" y="${f1(y + d)}" width="26" height="6" rx="1.500"/>`).join('');
   }
   if (e.con === 'pendulo' || e.con === 'palancaS') {
     // Respaldo y cojines de los hombros, sujetos a un brazo que gira en el eje.

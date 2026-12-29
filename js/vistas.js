@@ -134,8 +134,15 @@ const PISTA = {
   escalera: (x, p) => (!p.series.length ? 'Primera escalera: pon un peso con el que te salgan unas 12 seguidas.' : p.series[0].kg ? `La última vez, con ${L.num(p.series[0].kg)} kg. Si te sobró, sube un poco.` : `Si la última vez te sobró, llega hasta ${Math.max(x.esc.de, x.esc.a) + 1}.`),
   lastre: (x) => `Llegaste a ${x.max} en todas: haz más o añade lastre.`,
 };
-// En los que van por tiempo no hay peso ni repeticiones de los que hablar.
+// Los que van por tiempo o con ayuda se explican de otra manera.
 const PISTA_TIEMPO = {
+  asistida: {
+    primera: (x) => `Pon los kilos de ayuda con los que te salgan entre ${x.min} y ${x.max}.`,
+    repetir: (x) => `Misma ayuda y una repetición más. Con ${x.max} en todas, quitas ayuda.`,
+    subir: (x, p) => `Hoy baja la ayuda a ${L.num(p.series[0].kg)} kg: llegaste a ${x.max} en todas.`,
+    lastre: () => 'Ya casi no necesitas ayuda: prueba a hacer alguna sin máquina.',
+    escalera: (x, p) => (p.series[0]?.kg ? `La última vez, con ${L.num(p.series[0].kg)} kg de ayuda. Si te sobró, quita un poco.` : 'Pon una ayuda con la que te salgan unas 12 seguidas.'),
+  },
   cardio: { primera: () => 'Pon los minutos y, si los sabes, los km.' },
   aguante: { primera: () => 'Aguanta lo que puedas con buena postura.', repetir: (x) => `Aguanta unos segundos más. El objetivo es ${x.max} en todas.`, lastre: (x) => `Llegaste a ${x.max} segundos en todas: aguanta más o añade lastre.` },
 };
@@ -159,8 +166,8 @@ export function filaSerie(e, x, i, j, ui, ultimas, todas) {
   const rec = s.hecha && s.t !== 'e' && L.esRecord(ej.tipo, s, [...todas, ...(todas.length ? x.series.slice(0, j).filter((y) => y.hecha) : [])]);
   return html`<li class="fila-serie ${s.hecha ? 'hecha' : ''} ${rec ? 'rec' : ''} ${s.t === 'E' ? 'abre' : ''}">
     <button class="num t${s.t}" data-a="menu-serie" data-i="${i}" data-j="${j}" aria-label="Serie ${j + 1}, ${L.TIPOS_SERIE[s.t]}. ${tramo ? 'Borrar' : 'Cambiar tipo o borrar'}">${tramo ? L.posicionTramo(x.series, j) + 1 : s.t === 'N' ? L.cuentan(hasta) : s.t}</button>
-    <span class="antes ${dif ? 'comparada' : ''}">${rec ? html`<span class="medalla">${IC.trofeo}Récord</span>` : ant ? html`<span>${L.esLibre(ej.tipo) && (!ant.kg || TIPOS[ej.tipo].mide) ? L.textoSerie(ej.tipo, ant) : `${L.num(ant.kg)} × ${ant.reps}`}</span>` : '–'}${dif && html`<b class="${dif.estado}">${dif.corto.length ? dif.corto.map((t) => html`<span>${t}</span>`) : 'Igual'}</b>`}</span>
-    ${celda('kg', ej.tipo === 'cardio' ? 'Kilómetros' : 'Peso')}${celda('reps', mayus(L.unidadDe(ej.tipo).varias))}
+    <span class="antes ${dif ? 'comparada' : ''}">${rec ? html`<span class="medalla">${IC.trofeo}Récord</span>` : ant ? html`<span>${(L.esLibre(ej.tipo) || L.esAsistida(ej.tipo)) && (!ant.kg || TIPOS[ej.tipo].mide) ? L.textoSerie(ej.tipo, ant) : `${L.num(ant.kg)} × ${ant.reps}`}</span>` : '–'}${dif && html`<b class="${dif.estado}">${dif.corto.length ? dif.corto.map((t) => html`<span>${t}</span>`) : 'Igual'}</b>`}</span>
+    ${celda('kg', ej.tipo === 'cardio' ? 'Kilómetros' : L.esAsistida(ej.tipo) ? 'Kilos de ayuda' : 'Peso')}${celda('reps', mayus(L.unidadDe(ej.tipo).varias))}
     <button class="visto" data-a="visto" data-i="${i}" data-j="${j}" aria-pressed="${String(s.hecha)}" aria-label="Serie ${j + 1} hecha">${IC.hecho}</button></li>`;
 }
 
@@ -179,7 +186,7 @@ function bloque(e, x, i, ui) {
     ${!e.activa.editaDe && html`<p class="pista ${p.modo}">${p.modo === 'subir' && IC.arriba}${(PISTA_TIEMPO[ej.tipo]?.[p.modo] ?? PISTA[p.modo])(x, p)}</p>`}
     ${e.notas[x.ej] && html`<button class="apunte" data-a="nota" data-i="${i}">${IC.nota}${e.notas[x.ej]}</button>`}
     <div class="ajustes-ej"><button class="descanso" data-a="descanso" data-i="${i}">${IC.reloj}${!e.ajustes.auto ? 'Cuenta atrás' : x.desc ? `${x.esc ? 'Al acabarla' : 'Descanso'} ${L.crono(x.desc * 1000)}` : 'Sin descanso'}</button>${botonUni(ej, 'unilateral', i)}${botonEsc(x, 'escalera', i, ej)}</div>
-    <div class="fila-serie rotulos" aria-hidden="true"><span>Serie</span><span>Anterior</span><span>${ej.tipo === 'cardio' ? 'km' : L.esLibre(ej.tipo) ? '+ kg' : 'kg'}</span><span>${L.unidadDe(ej.tipo).columna}</span><span></span></div>
+    <div class="fila-serie rotulos" aria-hidden="true"><span>Serie</span><span>Anterior</span><span>${ej.tipo === 'cardio' ? 'km' : L.esAsistida(ej.tipo) ? 'Ayuda' : L.esLibre(ej.tipo) ? '+ kg' : 'kg'}</span><span>${L.unidadDe(ej.tipo).columna}</span><span></span></div>
     <ol>${x.series.map((s, j) => filaSerie(e, x, i, j, ui, ultimas, todas))}</ol>
     ${x.esc && x.series.some((s) => L.esTramo(s) && !s.hecha) && html`<button class="boton" data-a="escalera-hecha" data-i="${i}">${IC.hecho}Escalera entera hecha</button>`}
     <button class="anadir" data-a="otra-serie" data-i="${i}">${IC.mas}${x.esc ? 'Añadir otra escalera' : 'Añadir serie'}</button>${listo && mejora(e, x, ej, i)}</section>`;
@@ -342,11 +349,11 @@ function prDelAnio(e, ui, ej, ahora) {
   const anio = new Date(ahora).getFullYear() + ui.prAnio, u = L.unidadDe(ej.tipo).corta;
   return html`<section class="tarjeta">${pasar('pr-anio', `PR de cada mes, ${anio}`, 'Año', anio > new Date(primerDia(e, ahora)).getFullYear(), ui.prAnio < 0)}
     <ol class="anio">${L.recordsDelAnio(e, ej.id, anio).map((r, m) => { const t = new Date(anio, m, 1), corto = mayus(fmt({ month: 'short' }).format(t).replace('.', '')), s = r?.mejor.serie;
-    return r ? html`<li><a href="#/sesion/${r.mejor.sesion.id}" class="${r.global ? 'global' : ''}" aria-label="${nombreMes(t)}: ${L.textoSerie(r.tipo, s)}${r.global ? ', PR global' : ''}"><small>${corto}${r.global && IC.trofeo}</small><b>${s.kg ? `${L.num(s.kg)} ${L.cargaDe(r.tipo)}` : `${s.reps} ${u}`}</b>${s.kg > 0 && html`<span>${s.reps} ${u}</span>`}</a></li>` : html`<li><div><small>${corto}</small><b>–</b></div></li>`; })}</ol></section>`;
+    return r ? html`<li><a href="#/sesion/${r.mejor.sesion.id}" class="${r.global ? 'global' : ''}" aria-label="${nombreMes(t)}: ${L.textoSerie(r.tipo, s)}${r.global ? ', PR global' : ''}"><small>${corto}${r.global && IC.trofeo}</small><b>${s.kg ? `${L.num(s.kg)} ${L.cargaDe(r.tipo)}` : `${s.reps} ${u}`}</b>${s.kg > 0 && html`<span>${s.reps} ${u}</span>`}</a></li>` : html`<li><div><small>${corto}</small><b>–</b></div></li>`; })}</ol>${L.esAsistida(ej.tipo) && html`<p class="nota">Son kilos de ayuda: cuantos menos, mejor.</p>`}</section>`;
 }
 // En la ficha del ejercicio, lo primero: su récord. Al tocarlo se abre el entreno de ese día.
 function tuRecord(e, id, ahora) {
-  const r = L.recordDe(e, id), fila = (rotulo, x) => html`<a href="#/sesion/${x.sesion.id}"><span class="crece">${rotulo}<small>${mayus(cuando(x.sesion.inicio, ahora))}</small></span><b>${L.textoSerie(r.tipo, x.serie)}</b>${IC.sigue}</a>`;
+  const r = L.recordDe(e, id), fila = (rotulo, x) => html`<a href="#/sesion/${x.sesion.id}"><span class="crece">${rotulo}<small>${mayus(cuando(x.sesion.inicio, ahora))}</small></span><b class="${L.esAsistida(r.tipo) ? 'largo' : ''}">${L.textoSerie(r.tipo, x.serie)}</b>${IC.sigue}</a>`;
   return r && html`<section class="tarjeta tu-record">${IC.trofeo}<div class="crece">${fila('PR global', r.mejor)}${r.peso && fila('Más peso', r.peso)}</div></section>`;
 }
 export const biblioteca = (e, ui, sub, ahora) => {
@@ -377,13 +384,13 @@ export function ejercicio(e, ui, id, ahora = Date.now()) {
           : html`<ul class="hist">${[...h].reverse().map((x) => html`<li class="tarjeta"><a href="#/sesion/${x.sesion.id}"><b>${x.sesion.nombre}</b><small>${fechaLarga(x.sesion.inicio)}</small></a><ol>${seriesHechas(ej.tipo, x.series)}</ol></li>`)}</ul>`}`;
 }
 function progresoEj(e, ui, ej, h, ahora) {
-  const todas = h.flatMap((x) => x.series), mejor = L.mejorSerie(ej.tipo, todas), pes = L.masPesada(todas);
+  const todas = h.flatMap((x) => x.series), ayuda = L.esAsistida(ej.tipo), mejor = L.mejorSerie(ej.tipo, todas), pes = ayuda ? mejor : L.masPesada(todas);
   const sinPeso = todas.every((s) => !s.kg), ms = L.medidasDe(ej.tipo, sinPeso);
   const m = ms.some(([k]) => k === ui.medida) ? ui.medida : ms[0][0], d = L.linea(e, ej.id, m);
   if (!mejor) return html`<p class="vacio">Solo hay series de calentamiento.</p>`;
   return html`${prDelAnio(e, ui, ej, ahora)}${chips('medida', ms, m, 'Qué se mide')}${d.puntos.length > 1 ? grafica(d) : html`<p class="vacio">Con otro entreno más aparecerá la gráfica.</p>`}
     ${m === 'fuerza' && html`<p class="nota">Lo que podrías levantar a una sola repetición, calculado con tus series.</p>`}
-    <dl class="cuadros"><div><dt>Mejor serie</dt><dd>${L.textoSerie(ej.tipo, mejor)}</dd></div>${!sinPeso && html`<div><dt>${ej.tipo === 'cardio' ? 'Más distancia' : 'Más peso'}</dt><dd>${L.num(pes.kg)} ${L.cargaDe(ej.tipo)}</dd></div>`}${!L.esLibre(ej.tipo) && html`<div><dt>Fuerza estimada</dt><dd>${L.num(L.fuerza(mejor), 1)} kg</dd></div>`}<div><dt>Entrenos</dt><dd>${h.length}</dd></div></dl>`;
+    <dl class="cuadros"><div><dt>Mejor serie</dt><dd>${L.textoSerie(ej.tipo, mejor)}</dd></div>${!sinPeso && html`<div><dt>${ej.tipo === 'cardio' ? 'Más distancia' : ayuda ? 'Menos ayuda' : 'Más peso'}</dt><dd>${L.num(pes.kg)} ${L.cargaDe(ej.tipo)}</dd></div>`}${!L.esLibre(ej.tipo) && !ayuda && html`<div><dt>Fuerza estimada</dt><dd>${L.num(L.fuerza(mejor), 1)} kg</dd></div>`}<div><dt>Entrenos</dt><dd>${h.length}</dd></div></dl>`;
 }
 
 /* ---------- Progreso ---------- */
@@ -407,7 +414,7 @@ function general(e, ui, ahora) {
     <dl class="cuadros">${cuadro('Entrenos', t.entrenos, t.entrenos, a.entrenos)}${cuadro('Volumen', L.compacto(t.kilos), t.kilos, a.kilos)}${cuadro('Series', t.series, t.series, a.series)}${cuadro('Tiempo', L.duracion(t.minutos * 60000), t.minutos, a.minutos)}${e.perfil && kcal > 0 && cuadro('Calorías entrenando, más o menos', `${L.num(kcal)} kcal`, kcal, L.caloriasDe(e, antes))}</dl>
     ${a.entrenos > 0 && html`<p class="nota">Comparado con ${ui.mes === 0 ? 'los mismos días del mes anterior' : 'el mes anterior'}.</p>`}
     <section class="tarjeta"><h2>Por semana</h2>${chips('barras', [['kilos', 'Volumen'], ['series', 'Series'], ['entrenos', 'Entrenos'], ['minutos', 'Minutos'], ...(e.perfil && e.pesos.length ? [['kcal', 'Calorías']] : [])], ui.barras, 'Qué se mide')}${barras(sem, ui.barras)}</section>
-    <section><div class="titulo"><h2>Tus ejercicios</h2></div>${ids.length ? html`<ul class="tarjeta lista-ej">${ids.map((id) => { const ej = L.buscarEjercicio(e, id), sin = L.historial(e, id).every((x) => x.series.every((s) => !s.kg)), l = L.linea(e, id, sin ? 'reps' : L.esLibre(ej.tipo) ? 'peso' : 'fuerza'); if (!l.puntos.length) return ''; const p = delta(l.puntos.at(-1).v, l.puntos[0].v); return html`<li><a href="#/ejercicio/${encodeURIComponent(id)}" data-pest="progreso">${mini(ej)}<span class="crece">${ej.nombre}<small class="${p > 0 ? 'bien' : ''}">${l.puntos.length < 2 ? 'un entreno' : p === 0 || p === null ? 'igual que al empezar' : `${p > 0 ? '+' : '−'}${Math.abs(p)} % desde el principio`}</small></span>${chispa(l.puntos.map((x) => x.v))}</a></li>`; })}</ul>` : html`<p class="vacio">Aquí verás cuánto subes en cada ejercicio. Aparece con tu primer entreno.</p>`}</section>`;
+    <section><div class="titulo"><h2>Tus ejercicios</h2></div>${ids.length ? html`<ul class="tarjeta lista-ej">${ids.map((id) => { const ej = L.buscarEjercicio(e, id), sin = L.historial(e, id).every((x) => x.series.every((s) => !s.kg)), l = L.linea(e, id, sin ? 'reps' : L.esLibre(ej.tipo) || L.esAsistida(ej.tipo) ? 'peso' : 'fuerza'); if (!l.puntos.length) return ''; const p = delta(l.puntos.at(-1).v, l.puntos[0].v), ayuda = !sin && L.esAsistida(ej.tipo); return html`<li><a href="#/ejercicio/${encodeURIComponent(id)}" data-pest="progreso">${mini(ej)}<span class="crece">${ej.nombre}<small class="${(ayuda ? p < 0 : p > 0) ? 'bien' : ''}">${l.puntos.length < 2 ? 'un entreno' : p === 0 || p === null ? 'igual que al empezar' : `${p > 0 ? '+' : '−'}${Math.abs(p)} % ${ayuda ? 'de ayuda ' : ''}desde el principio`}</small></span>${chispa(l.puntos.map((x) => x.v))}</a></li>`; })}</ul>` : html`<p class="vacio">Aquí verás cuánto subes en cada ejercicio. Aparece con tu primer entreno.</p>`}</section>`;
 }
 function musculos(e, ui, ahora) {
   const n = ui.rango, ses = L.entre(e, n === 7 ? L.inicioSemana(ahora) : L.sumarDias(ahora, -n), ahora + 1), sem = n === 7 ? 1 : n / 7;

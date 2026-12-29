@@ -64,6 +64,8 @@ export const admiteUni = (ej) => ['maquina', 'polea', 'mancuerna', 'palancas'].i
 export const miembroDe = (ej) => (ej.grupo === 'pierna' ? 'pierna' : 'brazo');
 // Qué se apunta en cada tipo: kilos o km, y repeticiones, segundos o minutos.
 export const esLibre = (tipo) => !!TIPOS[tipo]?.libre;
+// Máquinas que ayudan: los kg quitan peso. Con 0 es que no lo apuntó (sin ayuda se hace el ejercicio normal).
+export const esAsistida = (tipo) => !!TIPOS[tipo]?.asiste;
 export const cargaDe = (tipo) => (tipo === 'cardio' ? 'km' : 'kg');
 const UNIDADES = { segundos: { corta: 's', una: 'segundo', varias: 'segundos', columna: 'Seg.' }, minutos: { corta: 'min', una: 'minuto', varias: 'minutos', columna: 'Min.' } };
 export const unidadDe = (tipo) => UNIDADES[TIPOS[tipo]?.mide] ?? { corta: 'rep.', una: 'repetición', varias: 'repeticiones', columna: 'Rep.' };
@@ -147,8 +149,8 @@ export function agrupar(series) {
 // Lo que se guarda en una rutina o se repite otro día.
 export const comoPlan = (x) => ({ ej: x.ej, series: Math.max(1, cuentan(x.series)), min: x.min, max: x.max, desc: x.desc, ...(x.esc && x.series.some(esTramo) && { esc: x.esc }) });
 // Las mancuernas se apuntan por unidad y los unilaterales por lado, así que mueven el doble.
-// Los segundos y los minutos no son kilos movidos.
-export const volumen = (tipo, series, uni = false) => (TIPOS[tipo]?.mide ? 0 : series.reduce((t, s) => t + s.kg * s.reps * (tipo === 'mancuerna' || uni ? 2 : 1), 0));
+// Los segundos, los minutos y la ayuda de una máquina no son kilos movidos.
+export const volumen = (tipo, series, uni = false) => (TIPOS[tipo]?.mide || esAsistida(tipo) ? 0 : series.reduce((t, s) => t + s.kg * s.reps * (tipo === 'mancuerna' || uni ? 2 : 1), 0));
 // Fórmula de Epley: lo que se podría levantar a una sola repetición.
 export const fuerza = (s) => (s.reps <= 1 ? s.kg : s.kg * (1 + s.reps / 30));
 
@@ -158,14 +160,14 @@ export function historial(estado, ejId, antesDe = Infinity) {
     .filter((x) => x.series.length).sort((a, b) => a.sesion.inicio - b.sesion.inicio);
 }
 // En cardio mandan los km y, con los mismos, tardar menos; sin km, cuentan los minutos.
-export const puntos = (tipo, s) => (tipo === 'cardio' ? (s.kg ? s.kg * 1e6 - s.reps : s.reps) : esLibre(tipo) ? s.kg * 1000 + s.reps : fuerza(s));
+export const puntos = (tipo, s) => (esAsistida(tipo) ? (s.kg ? 1e6 - s.kg * 1000 : 0) + s.reps : tipo === 'cardio' ? (s.kg ? s.kg * 1e6 - s.reps : s.reps) : esLibre(tipo) ? s.kg * 1000 + s.reps : fuerza(s));
 export const mejorSerie = (tipo, series) => efectivas(series).reduce((m, s) => (!m || puntos(tipo, s) > puntos(tipo, m) ? s : m), null);
 export const masPesada = (series) => efectivas(series).reduce((m, s) => (!m || s.kg > m.kg || (s.kg === m.kg && s.reps > m.reps) ? s : m), null);
 // Es récord mover más peso que nunca, o mejorar la fuerza estimada. El calentamiento no cuenta.
 export function esRecord(tipo, serie, anteriores) {
   const antes = efectivas(anteriores);
   if (!antes.length || serie.t === 'C') return false;
-  return serie.kg > masPesada(antes).kg || puntos(tipo, serie) > puntos(tipo, mejorSerie(tipo, antes)) + 1e-9;
+  return (!esAsistida(tipo) && serie.kg > masPesada(antes).kg) || puntos(tipo, serie) > puntos(tipo, mejorSerie(tipo, antes)) + 1e-9;
 }
 // Su récord en un ejercicio y el día que lo hizo. peso: la serie más pesada, solo si es otra. Si lo ha igualado después, vale la primera vez.
 // Con desde y hasta, solo lo de esos días: así sale el de un mes.
@@ -174,7 +176,7 @@ export function recordDe(estado, id, desde = 0, hasta = Infinity) {
   const mejor = mejorSerie(tipo, todas), peso = masPesada(todas);
   if (!mejor) return null;
   const con = (serie) => ({ serie, sesion: h.find((x) => x.series.includes(serie)).sesion });
-  return { tipo, mejor: con(mejor), peso: peso.kg > mejor.kg ? con(peso) : null };
+  return { tipo, mejor: con(mejor), peso: !esAsistida(tipo) && peso.kg > mejor.kg ? con(peso) : null };
 }
 export function recordsPorGrupo(estado, texto = '', grupo = null, desde = 0, hasta = Infinity) {
   const hechos = new Set(entre(estado, desde, hasta).flatMap((s) => s.ejercicios.map((x) => x.ej)));
@@ -188,7 +190,8 @@ export function recordsDelAnio(estado, id, anio) {
 }
 export function textoSerie(tipo, s) {
   const u = unidadDe(tipo).corta;
-  if (esLibre(tipo) && !s.kg) return `${s.reps} ${u}`;
+  if ((esLibre(tipo) || esAsistida(tipo)) && !s.kg) return `${s.reps} ${u}`;
+  if (esAsistida(tipo)) return `${num(s.kg)} kg de ayuda × ${s.reps}`;
   if (TIPOS[tipo]?.mide) return `${tipo === 'cardio' ? '' : '+'}${num(s.kg)} ${cargaDe(tipo)}, ${s.reps} ${u}`;
   return `${esLibre(tipo) ? '+' : ''}${num(s.kg)} kg × ${s.reps}`;
 }
@@ -207,6 +210,11 @@ export function compararSerie(hoy, antes, tipo) {
     const partes = [kg && `${kg} ${va(dk)}`, reps && `${reps} ${va(dr)}`].filter(Boolean);
     return { estado: estadoCardio(dk, dr, hoy.kg), corto: [dk && `${signo(dk)} km`, dr && `${signo(dr)} min`].filter(Boolean), frase: `${partes.join(' y ') || 'Igual'} que la última vez` };
   }
+  if (esAsistida(tipo)) {
+    if (!hoy.kg !== !antes.kg) return null;
+    const estado = !dk && !dr ? 'igual' : dk <= 0 && dr >= 0 ? 'mas' : dk >= 0 && dr <= 0 ? 'menos' : 'mixto';
+    return { estado, corto: [dk && `${signo(dk)} kg`, dr && `${signo(dr)} ${u.corta}`].filter(Boolean), frase: `${[kg && `${kg} ${va(dk)} de ayuda`, reps && `${reps} ${va(dr)}`].filter(Boolean).join(' y ') || 'Igual'} que la última vez` };
+  }
   const estado = !dk && !dr ? 'igual' : dk >= 0 && dr >= 0 ? 'mas' : dk <= 0 && dr <= 0 ? 'menos' : 'mixto';
   return {
     estado, corto: [dk && `${signo(dk)} kg`, dr && `${signo(dr)} ${u.corta}`].filter(Boolean),
@@ -217,7 +225,9 @@ export function compararSerie(hoy, antes, tipo) {
 export function compararEjercicio(tipo, hoy, antes) {
   const a = efectivas(antes ?? []), h = efectivas(hoy).filter((s) => s.kg != null && s.reps != null);
   if (!a.length || !h.length) return null;
-  const suma = (l, f) => l.reduce((t, s) => t + f(s), 0), reps = (s) => s.reps, total = esLibre(tipo) ? reps : (s) => s.kg * s.reps, tope = (l) => Math.max(...l.map((s) => s.kg));
+  const ayuda = esAsistida(tipo);
+  if (ayuda && a.some((s) => s.kg) !== h.some((s) => s.kg)) return null;
+  const suma = (l, f) => l.reduce((t, s) => t + f(s), 0), reps = (s) => s.reps, total = esLibre(tipo) || ayuda ? reps : (s) => s.kg * s.reps, tope = (l) => (ayuda ? mejorSerie(tipo, l).kg : Math.max(...l.map((s) => s.kg)));
   const dif = (f) => Math.round((f(h) - f(a)) * 100) / 100, u = unidadDe(tipo);
   if (tipo === 'cardio') {
     const km = (l) => suma(l, (s) => s.kg), dk = dif(km), dm = dif((l) => suma(l, reps)), estado = estadoCardio(dk, dm, km(h));
@@ -225,9 +235,9 @@ export function compararEjercicio(tipo, hoy, antes) {
   }
   const dk = dif(tope), dr = dif((l) => suma(l, reps)), ds = dif(cuentan), dt = dif((l) => suma(l, total)), dp = dif((l) => puntos(tipo, mejorSerie(tipo, l)));
   const estado = !dk && !dr && !ds && !dt && !dp ? 'igual' : dp >= 0 && dt >= 0 ? 'mas' : dp <= 0 && dt <= 0 ? 'menos' : 'mixto';
-  const titulo = estado === 'mixto' ? (dk > 0 && dr < 0 ? `Más peso y menos ${u.varias}` : dk < 0 && dr > 0 ? `Menos peso y más ${u.varias}` : 'Parecido a la última vez')
+  const titulo = estado === 'mixto' && ayuda && dk && dr ? `${dk > 0 ? 'Más' : 'Menos'} ayuda y ${dr > 0 ? 'más' : 'menos'} ${u.varias}` : estado === 'mixto' ? (dk > 0 && dr < 0 ? `Más peso y menos ${u.varias}` : dk < 0 && dr > 0 ? `Menos peso y más ${u.varias}` : 'Parecido a la última vez')
     : { mas: 'Mejor que la última vez', menos: 'Menos que la última vez', igual: 'Igual que la última vez' }[estado];
-  return { estado, titulo, cambios: [dk && `${signo(dk)} kg de peso`, dr && `${signo(dr)} ${u.corta} en total`, ds && `${ds > 0 ? '+' : '−'}${cuantas(ds, 'serie', 'series')}`].filter(Boolean), antes: mejorSerie(tipo, a), hoy: mejorSerie(tipo, h) };
+  return { estado, titulo, cambios: [dk && `${signo(dk)} kg de ${ayuda ? 'ayuda' : 'peso'}`, dr && `${signo(dr)} ${u.corta} en total`, ds && `${ds > 0 ? '+' : '−'}${cuantas(ds, 'serie', 'series')}`].filter(Boolean), antes: mejorSerie(tipo, a), hoy: mejorSerie(tipo, h) };
 }
 
 // Doble progresión: si la última vez se llegó al máximo en todas, toca subir el peso.
@@ -236,8 +246,13 @@ export function propuesta(tipo, objetivo, ultimas) {
   if (objetivo.esc) return { modo: 'escalera', series: u.map((s) => ({ kg: s.kg, reps: s.reps })) };
   if (!u.length) return { modo: 'primera', series: [] };
   if (tipo === 'cardio') return { modo: 'cardio', series: u.map((s) => ({ kg: s.kg, reps: s.reps })) };
+  if (esAsistida(tipo) && u.every((s) => !s.kg)) return { modo: 'primera', series: u.map((s) => ({ kg: null, reps: s.reps })) };
   const completas = u.length >= objetivo.series && u.every((s) => s.reps >= objetivo.max);
   const sinLastre = esLibre(tipo) && u.every((s) => !s.kg);
+  if (esAsistida(tipo)) {
+    const paso = TIPOS[tipo].paso, puede = u.some((s) => s.kg > paso);
+    return { modo: !completas ? 'repetir' : puede ? 'subir' : 'lastre', series: u.map((s) => (completas && puede ? { kg: Math.max(paso, s.kg - paso), reps: objetivo.min } : { kg: s.kg || null, reps: s.reps })) };
+  }
   if (completas && !sinLastre) return { modo: 'subir', series: u.map((s) => ({ kg: s.kg + TIPOS[tipo].paso, reps: objetivo.min })) };
   return { modo: completas ? 'lastre' : 'repetir', series: u.map((s) => ({ kg: s.kg, reps: s.reps })) };
 }
@@ -263,7 +278,7 @@ export function sugerencia(tipo, x, i, ultimas) {
 
 // Calentamiento según el peso de trabajo.
 export function calentamiento(tipo, kg, barra = 20) {
-  if (esLibre(tipo) || !kg) return [];
+  if (esLibre(tipo) || esAsistida(tipo) || !kg) return [];
   const paso = TIPOS[tipo].paso, min = tipo === 'barra' ? barra : paso;
   const red = (k) => Math.max(min, Math.round((kg * k) / paso) * paso);
   const s = (kg >= min * 2 ? [[0.4, 12], [0.6, 8], [0.8, 4]] : [[0.5, 10], [0.75, 5]]).map(([k, reps]) => ({ kg: red(k), reps }));
@@ -335,7 +350,7 @@ export function recordsDe(estado, sesion) {
     const antes = historial(estado, id, sesion.inicio).flatMap((x) => x.series);
     const ph = masPesada(hoy), pa = masPesada(antes);
     if (!ph || !pa) continue;
-    const elige = ph.kg > pa.kg ? masPesada : (s) => mejorSerie(tipo, s);
+    const elige = !esAsistida(tipo) && ph.kg > pa.kg ? masPesada : (s) => mejorSerie(tipo, s);
     if (esRecord(tipo, elige(hoy), antes)) l.push({ id, nombre, tipo, serie: elige(hoy), antes: elige(antes) });
   }
   return l;
@@ -438,14 +453,16 @@ export function medidasDe(tipo, sinPeso) {
   const { varias } = unidadDe(tipo), reps = ['reps', varias[0].toUpperCase() + varias.slice(1)];
   if (sinPeso) return [reps];
   if (tipo === 'cardio') return [['peso', 'Distancia'], reps];
+  if (esAsistida(tipo)) return [['peso', 'Kilos de ayuda'], reps];
   return Object.entries(MEDIDAS).filter(([m]) => (m !== 'fuerza' || !esLibre(tipo)) && (m !== 'volumen' || !TIPOS[tipo].mide)).map((x) => (x[0] === 'reps' ? reps : x));
 }
 export function linea(estado, ejId, medida) {
   const { tipo } = buscarEjercicio(estado, ejId);
-  const h = historial(estado, ejId).map((x) => ({ ...x, series: efectivas(x.series) })).filter((x) => x.series.length);
+  const ayuda = esAsistida(tipo) && medida === 'peso';
+  const h = historial(estado, ejId).map((x) => ({ ...x, series: efectivas(x.series).filter((s) => !ayuda || s.kg) })).filter((x) => x.series.length);
   const max = (l, f) => Math.max(...l.map(f));
   const f = {
-    peso: (s) => max(s, (x) => x.kg), fuerza: (s) => max(s, fuerza),
+    peso: (s) => (ayuda ? mejorSerie(tipo, s).kg : max(s, (x) => x.kg)), fuerza: (s) => max(s, fuerza),
     volumen: (s) => volumen(tipo, s, esUni(ejId)), reps: (s) => s.reduce((t, x) => t + x.reps, 0),
   }[medida];
   return { unidad: medida === 'reps' ? unidadDe(tipo).corta : cargaDe(tipo), puntos: h.map((x) => ({ t: x.sesion.inicio, v: Math.round(f(x.series) * 10) / 10, mejor: textoSerie(tipo, mejorSerie(tipo, x.series)) })) };

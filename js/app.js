@@ -254,7 +254,7 @@ function marcar(i, j) {
   const a = e.activa, x = a.ejercicios[i], s = x.series[j];
   if (s.hecha) { s.hecha = false; guardar(); return pintarBloque(i); }
   const sug = sugerida(x, j), kg = s.kg ?? sug.kg, reps = s.reps ?? sug.reps;
-  if (kg == null) { abrirTecla(i, j, 'kg'); return avisar('¿Con cuánto peso?'); }
+  if (kg == null) { abrirTecla(i, j, 'kg'); return avisar(L.esAsistida(tipoDe(x)) ? '¿Con cuántos kilos de ayuda?' : '¿Con cuánto peso?'); }
   Object.assign(s, { kg, reps, hecha: true });
   a.ultima = Date.now();
   navigator.vibrate?.(30);
@@ -279,7 +279,7 @@ function marcar(i, j) {
 function escaleraHecha(i) {
   const x = e.activa.ejercicios[i], j = x.series.findIndex((s) => L.esTramo(s) && !s.hecha);
   if (j < 0) return;
-  if ((x.series[j].kg ?? sugerida(x, j).kg) == null) { abrirTecla(i, j, 'kg'); return avisar('¿Con cuánto peso?'); }
+  if ((x.series[j].kg ?? sugerida(x, j).kg) == null) { abrirTecla(i, j, 'kg'); return avisar(L.esAsistida(tipoDe(x)) ? '¿Con cuántos kilos de ayuda?' : '¿Con cuánto peso?'); }
   let k = j;
   while (x.series[k + 1]?.t === 'e' && !x.series[k + 1].hecha) {
     const s = x.series[k], sug = sugerida(x, k);
@@ -325,7 +325,7 @@ async function menuEjercicio(i) {
   const a = e.activa, x = a.ejercicios[i], ej = L.buscarEjercicio(e, x.ej), n = a.ejercicios.length;
   const v = await esperar(V.opciones(ej.nombre, [
     { v: 'como', t: 'Cómo se hace', icono: 'lupa' }, { v: 'cambiar', t: 'Cambiar por otro', sub: 'Si la máquina está ocupada', icono: 'cambiar' },
-    ...(L.esLibre(ej.tipo) ? [] : [{ v: 'calentar', t: 'Añadir calentamiento', sub: 'Calcula las series según tu peso', icono: 'llama' }]),
+    ...(L.esLibre(ej.tipo) || L.esAsistida(ej.tipo) ? [] : [{ v: 'calentar', t: 'Añadir calentamiento', sub: 'Calcula las series según tu peso', icono: 'llama' }]),
     { v: 'nota', t: 'Nota', sub: 'Se queda para la próxima vez', icono: 'nota' },
     ...(i > 0 ? [{ v: 'subir', t: 'Subir', icono: 'arriba' }] : []), ...(i < n - 1 ? [{ v: 'bajar', t: 'Bajar', icono: 'abajo' }] : []),
     { v: 'quitar', t: 'Quitar del entreno', icono: 'quitar', clase: 'peligro' }]));
