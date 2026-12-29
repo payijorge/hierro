@@ -9,7 +9,7 @@ const CLAVE = 'hierro';
 const $ = (id) => document.getElementById(id);
 const vista = $('vista'), dialogo = $('dialogo');
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
-const ui = { medida: 'peso', todo: false, tecla: null, editando: null, busca: '', grupo: null, pest: 'tecnica', mes: 0, barras: 'kilos', rango: 7, cuerpo: 'grasa', cambios: null };
+const ui = { medida: 'peso', todo: false, tecla: null, editando: null, busca: '', grupo: null, pest: 'tecnica', mes: 0, prMes: 0, prAnio: 0, barras: 'kilos', rango: 7, cuerpo: 'grasa', cambios: null };
 
 /* ---------- Guardado ---------- */
 let bloqueado = false;
@@ -508,6 +508,7 @@ const acciones = {
   barras: (d) => { ui.barras = d.v; pintar(); },
   rango: (d) => { ui.rango = +d.v; pintar(); },
   mes: (d) => { ui.mes = Math.min(0, ui.mes + +d.s); pintar(); },
+  'pr-mes': (d) => { ui.prMes = Math.min(0, ui.prMes + +d.s); pintar(); }, 'pr-anio': (d) => { ui.prAnio = Math.min(0, ui.prAnio + +d.s); pintar(); },
   pest: (d) => { ui.pest = d.v; pintar(); },
   todo: () => { ui.todo = true; pintar(); },
   corregir: (d) => {
@@ -597,7 +598,7 @@ document.addEventListener('click', (ev) => {
   if (audio?.state === 'suspended') audio.resume();
   const enlace = ev.target.closest('a[href^="#/"]');
   if (enlace) {
-    if (enlace.hash.startsWith('#/ejercicio/')) ui.pest = enlace.dataset.pest || 'tecnica';
+    if (enlace.hash.startsWith('#/ejercicio/')) { ui.pest = enlace.dataset.pest || 'tecnica'; ui.prAnio = 0; }
     if (enlace.closest('.tramos')) { ev.preventDefault(); const y = scrollY; cambiarPor(enlace.hash.slice(2)); scrollTo(0, Math.min(y, 0)); }
     return;
   }

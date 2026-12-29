@@ -319,26 +319,38 @@ export function rutina(e, ui, id) {
 const iconoGrupo = (x) => crudo(x.musculos.length ? cuerpo(Object.fromEntries(x.musculos.map((m) => [m, 0.75])), { ver: ladoDe(x.musculos[0]) }) : figura(L.buscarEjercicio({ propios: [] }, x.icono)));
 const filtros = (activo, accion) => html`<div class="carril filtros" role="group" aria-label="Músculo">${Object.entries(GRUPOS).sort(([a], [b]) => (Array.isArray(activo) ? activo.includes(b) - activo.includes(a) : 0)).map(([g, x]) => html`<button data-a="${accion}" data-v="${g}" aria-pressed="${String([].concat(activo ?? []).includes(g))}">${iconoGrupo(x)}<span>${x.nombre}</span></button>`)}</div>`;
 export function ejercicios(e, ui, sub, ahora = Date.now()) {
-  const rec = sub === 'records', n = rec ? L.recordsPorGrupo(e).reduce((t, g) => t + g.lista.length, 0) : EJERCICIOS.length + e.propios.length;
-  return html`${cab('Ejercicios', html`<small class="cuantos">${L.num(n)}<span> ${rec ? (n === 1 ? 'récord' : 'récords') : 'en total'}</span></small><button class="redondo" data-a="crear-suelto" aria-label="Crear ejercicio propio">${IC.mas}</button>`, false)}
-    <nav class="tramos dos" aria-label="Apartado"><a href="#/ejercicios" ${si(!rec, 'aria-current="true"')}>Todos</a><a href="#/ejercicios/records" ${si(rec, 'aria-current="true"')}>Mis récords</a></nav>
+  const mes = sub === 'meses', rec = mes || sub === 'records', n = rec ? L.recordsPorGrupo(e, '', null, ...(mes ? delMes(ui, ahora) : [])).reduce((t, g) => t + g.lista.length, 0) : EJERCICIOS.length + e.propios.length;
+  return html`${cab('Ejercicios', html`<small class="cuantos">${L.num(n)}<span> ${rec ? 'PR' : 'en total'}</span></small><button class="redondo" data-a="crear-suelto" aria-label="Crear ejercicio propio">${IC.mas}</button>`, false)}
+    <nav class="tramos dos" aria-label="Apartado"><a href="#/ejercicios" ${si(!rec, 'aria-current="true"')}>Todos</a><a href="#/ejercicios/records" ${si(rec && !mes, 'aria-current="true"')}>PR global</a><a href="#/ejercicios/meses" ${si(mes, 'aria-current="true"')}>PR por mes</a></nav>
     <label class="busca">${IC.lupa}<input id="busca-l" type="search" placeholder="Buscar" aria-label="Buscar ejercicio" autocomplete="off" data-c="busca-l" value="${ui.busca}"></label>
-    ${filtros(ui.grupo, 'grupo')}<div class="${rec ? '' : 'rejilla'}" id="biblioteca">${biblioteca(e, ui, sub, ahora)}</div>`;
+    ${filtros(ui.grupo, 'grupo')}${mes && pasar('pr-mes', nombreMes(delMes(ui, ahora)[0]), 'Mes', delMes(ui, ahora)[0] > primerDia(e, ahora), ui.prMes < 0)}<div class="${rec ? '' : 'rejilla'}" id="biblioteca">${biblioteca(e, ui, sub, ahora)}</div>`;
 }
 // El día de un récord, con el año si no es de este.
 const cuando = (ms, ahora) => `${fechaCorta(ms)}${new Date(ms).getFullYear() === new Date(ahora).getFullYear() ? '' : ` ${new Date(ms).getFullYear()}`}, ${L.haceCuanto(ms, ahora)}`;
-function misRecords(e, ui, ahora) {
-  const l = L.recordsPorGrupo(e, ui.busca, ui.grupo);
+const delMes = (ui, ahora) => [L.inicioMes(ahora, ui.prMes), L.inicioMes(ahora, ui.prMes + 1)];
+const primerDia = (e, ahora) => e.sesiones.reduce((t, s) => Math.min(t, s.inicio), ahora);
+// Flechas para ir de mes en mes o de año en año, sin pasarse de su primer entreno ni de hoy.
+const pasar = (accion, titulo, que, atras, alante) => html`<div class="titulo mes pasar"><button class="redondo" data-a="${accion}" data-s="-1" aria-label="${que} anterior" ${si(!atras, 'disabled')}>${IC.atras}</button><h2 aria-live="polite">${titulo}</h2><button class="redondo" data-a="${accion}" data-s="1" aria-label="${que} siguiente" ${si(!alante, 'disabled')}>${IC.sigue}</button></div>`;
+function misRecords(e, ui, ahora, mes) {
+  const l = L.recordsPorGrupo(e, ui.busca, ui.grupo, ...(mes ? delMes(ui, ahora) : [])), global = (x) => mes && L.recordDe(e, x.ej.id).mejor.serie === x.mejor.serie;
+  if (!l.length && mes) return html`<p class="vacio">${ui.busca || ui.grupo ? 'De esto no hiciste nada este mes.' : 'No hay entrenos en este mes.'}</p>`;
   if (!l.length) return html`<p class="vacio">${ui.busca || ui.grupo ? 'Aquí no tienes ningún récord todavía.' : 'Aquí saldrá tu mejor marca de cada ejercicio. Se apunta sola al terminar un entreno.'}</p>`;
-  return html`${l.map((g) => html`<h3 class="apartado">${GRUPOS[g.grupo].nombre}</h3><ul class="tarjeta lista-ej marcas">${g.lista.map((x) => html`<li><a href="#/ejercicio/${encodeURIComponent(x.ej.id)}" data-pest="progreso">${mini(x.ej)}<span class="crece">${x.ej.nombre}<small>${mayus(cuando(x.mejor.sesion.inicio, ahora))}</small></span><span class="tope"><b>${L.textoSerie(x.tipo, x.mejor.serie)}</b>${x.peso && html`<small>Más peso: ${L.textoSerie(x.tipo, x.peso.serie)}</small>`}</span></a></li>`)}</ul>`)}`;
+  return html`${l.map((g) => html`<h3 class="apartado">${GRUPOS[g.grupo].nombre}</h3><ul class="tarjeta lista-ej marcas">${g.lista.map((x) => html`<li><a href="#/ejercicio/${encodeURIComponent(x.ej.id)}" data-pest="progreso">${mini(x.ej)}<span class="crece">${x.ej.nombre}<small>${mayus(cuando(x.mejor.sesion.inicio, ahora))}</small></span><span class="tope ${mes && !global(x) ? 'normal' : ''}"><b>${L.textoSerie(x.tipo, x.mejor.serie)}</b>${global(x) && html`<small class="medalla">${IC.trofeo}PR global</small>`}${x.peso && html`<small>Más peso: ${L.textoSerie(x.tipo, x.peso.serie)}</small>`}</span></a></li>`)}</ul>`)}`;
+}
+// El año entero de un ejercicio: su mejor serie de cada mes. En dorado, el mes de la mejor de siempre.
+function prDelAnio(e, ui, ej, ahora) {
+  const anio = new Date(ahora).getFullYear() + ui.prAnio, u = L.unidadDe(ej.tipo).corta;
+  return html`<section class="tarjeta">${pasar('pr-anio', `PR de cada mes, ${anio}`, 'Año', anio > new Date(primerDia(e, ahora)).getFullYear(), ui.prAnio < 0)}
+    <ol class="anio">${L.recordsDelAnio(e, ej.id, anio).map((r, m) => { const t = new Date(anio, m, 1), corto = mayus(fmt({ month: 'short' }).format(t).replace('.', '')), s = r?.mejor.serie;
+    return r ? html`<li><a href="#/sesion/${r.mejor.sesion.id}" class="${r.global ? 'global' : ''}" aria-label="${nombreMes(t)}: ${L.textoSerie(r.tipo, s)}${r.global ? ', PR global' : ''}"><small>${corto}${r.global && IC.trofeo}</small><b>${s.kg ? `${L.num(s.kg)} ${L.cargaDe(r.tipo)}` : `${s.reps} ${u}`}</b>${s.kg > 0 && html`<span>${s.reps} ${u}</span>`}</a></li>` : html`<li><div><small>${corto}</small><b>–</b></div></li>`; })}</ol></section>`;
 }
 // En la ficha del ejercicio, lo primero: su récord. Al tocarlo se abre el entreno de ese día.
 function tuRecord(e, id, ahora) {
   const r = L.recordDe(e, id), fila = (rotulo, x) => html`<a href="#/sesion/${x.sesion.id}"><span class="crece">${rotulo}<small>${mayus(cuando(x.sesion.inicio, ahora))}</small></span><b>${L.textoSerie(r.tipo, x.serie)}</b>${IC.sigue}</a>`;
-  return r && html`<section class="tarjeta tu-record">${IC.trofeo}<div class="crece">${fila('Tu récord', r.mejor)}${r.peso && fila('Más peso', r.peso)}</div></section>`;
+  return r && html`<section class="tarjeta tu-record">${IC.trofeo}<div class="crece">${fila('PR global', r.mejor)}${r.peso && fila('Más peso', r.peso)}</div></section>`;
 }
 export const biblioteca = (e, ui, sub, ahora) => {
-  if (sub === 'records') return misRecords(e, ui, ahora);
+  if (sub === 'records' || sub === 'meses') return misRecords(e, ui, ahora, sub === 'meses');
   const l = L.filtrarEjercicios(e, ui.busca, ui.grupo);
   return l.length ? html`${l.map((x) => html`<a href="#/ejercicio/${encodeURIComponent(x.id)}">${crudo(luego(x))}<b>${x.nombre}</b><small>${TIPOS[x.tipo].nombre}</small></a>`)}` : html`<p class="vacio">No hay ninguno con ese nombre.</p>`;
 };
@@ -361,15 +373,15 @@ export function ejercicio(e, ui, id, ahora = Date.now()) {
       <section class="tarjeta trabaja">${crudo(cuerpo(calor, { etiqueta: 'Músculos que trabaja' }))}<div><h2>Trabaja</h2><p><b>${ej.p.map((m) => MUSCULOS[m].nombre).join(', ') || GRUPOS[ej.grupo].nombre}</b></p>${ej.s.length > 0 && html`<p class="nota">Ayudan: ${ej.s.map((m) => MUSCULOS[m].nombre.toLowerCase()).join(', ')}.</p>`}<p class="nota">Se apunta en ${TIPOS[ej.tipo].ayuda}${ej.uni && `, con las repeticiones de un solo lado`}.</p></div></section>
       ${L.admiteUni(ej) && html`<a class="boton" href="#/ejercicio/${encodeURIComponent(L.cambiarLado(id))}">${ej.uni ? 'Ver el normal' : `Ver unilateral, a ${L.miembroDe(ej) === 'pierna' ? 'una pierna' : 'un brazo'}`}</a>`}`
       : !h.length ? html`<p class="vacio">Aparecerá aquí cuando lo hagas en un entreno.</p>`
-        : pest === 'progreso' ? progresoEj(e, ui, ej, h)
+        : pest === 'progreso' ? progresoEj(e, ui, ej, h, ahora)
           : html`<ul class="hist">${[...h].reverse().map((x) => html`<li class="tarjeta"><a href="#/sesion/${x.sesion.id}"><b>${x.sesion.nombre}</b><small>${fechaLarga(x.sesion.inicio)}</small></a><ol>${seriesHechas(ej.tipo, x.series)}</ol></li>`)}</ul>`}`;
 }
-function progresoEj(e, ui, ej, h) {
+function progresoEj(e, ui, ej, h, ahora) {
   const todas = h.flatMap((x) => x.series), mejor = L.mejorSerie(ej.tipo, todas), pes = L.masPesada(todas);
   const sinPeso = todas.every((s) => !s.kg), ms = L.medidasDe(ej.tipo, sinPeso);
   const m = ms.some(([k]) => k === ui.medida) ? ui.medida : ms[0][0], d = L.linea(e, ej.id, m);
   if (!mejor) return html`<p class="vacio">Solo hay series de calentamiento.</p>`;
-  return html`${chips('medida', ms, m, 'Qué se mide')}${d.puntos.length > 1 ? grafica(d) : html`<p class="vacio">Con otro entreno más aparecerá la gráfica.</p>`}
+  return html`${prDelAnio(e, ui, ej, ahora)}${chips('medida', ms, m, 'Qué se mide')}${d.puntos.length > 1 ? grafica(d) : html`<p class="vacio">Con otro entreno más aparecerá la gráfica.</p>`}
     ${m === 'fuerza' && html`<p class="nota">Lo que podrías levantar a una sola repetición, calculado con tus series.</p>`}
     <dl class="cuadros"><div><dt>Mejor serie</dt><dd>${L.textoSerie(ej.tipo, mejor)}</dd></div>${!sinPeso && html`<div><dt>${ej.tipo === 'cardio' ? 'Más distancia' : 'Más peso'}</dt><dd>${L.num(pes.kg)} ${L.cargaDe(ej.tipo)}</dd></div>`}${!L.esLibre(ej.tipo) && html`<div><dt>Fuerza estimada</dt><dd>${L.num(L.fuerza(mejor), 1)} kg</dd></div>`}<div><dt>Entrenos</dt><dd>${h.length}</dd></div></dl>`;
 }

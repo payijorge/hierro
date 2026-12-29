@@ -168,17 +168,23 @@ export function esRecord(tipo, serie, anteriores) {
   return serie.kg > masPesada(antes).kg || puntos(tipo, serie) > puntos(tipo, mejorSerie(tipo, antes)) + 1e-9;
 }
 // Su récord en un ejercicio y el día que lo hizo. peso: la serie más pesada, solo si es otra. Si lo ha igualado después, vale la primera vez.
-export function recordDe(estado, id) {
-  const { tipo } = buscarEjercicio(estado, id), h = historial(estado, id), todas = h.flatMap((x) => x.series);
+// Con desde y hasta, solo lo de esos días: así sale el de un mes.
+export function recordDe(estado, id, desde = 0, hasta = Infinity) {
+  const { tipo } = buscarEjercicio(estado, id), h = historial(estado, id, hasta).filter((x) => x.sesion.inicio >= desde), todas = h.flatMap((x) => x.series);
   const mejor = mejorSerie(tipo, todas), peso = masPesada(todas);
   if (!mejor) return null;
   const con = (serie) => ({ serie, sesion: h.find((x) => x.series.includes(serie)).sesion });
   return { tipo, mejor: con(mejor), peso: peso.kg > mejor.kg ? con(peso) : null };
 }
-export function recordsPorGrupo(estado, texto = '', grupo = null) {
-  const hechos = new Set(estado.sesiones.flatMap((s) => s.ejercicios.map((x) => x.ej)));
-  const l = filtrarEjercicios(estado, texto, grupo).filter((ej) => hechos.has(ej.id)).map((ej) => ({ ej, ...recordDe(estado, ej.id) })).filter((x) => x.mejor);
+export function recordsPorGrupo(estado, texto = '', grupo = null, desde = 0, hasta = Infinity) {
+  const hechos = new Set(entre(estado, desde, hasta).flatMap((s) => s.ejercicios.map((x) => x.ej)));
+  const l = filtrarEjercicios(estado, texto, grupo).filter((ej) => hechos.has(ej.id)).map((ej) => ({ ej, ...recordDe(estado, ej.id, desde, hasta) })).filter((x) => x.mejor);
   return Object.keys(GRUPOS).map((g) => ({ grupo: g, lista: l.filter((x) => x.ej.grupo === g).sort((a, b) => a.ej.nombre.localeCompare(b.ej.nombre, 'es')) })).filter((x) => x.lista.length);
+}
+// Los doce meses de un año, null en los que no lo hizo. global: ese mes hizo su mejor marca de siempre.
+export function recordsDelAnio(estado, id, anio) {
+  const g = recordDe(estado, id);
+  return Array.from({ length: 12 }, (_, m) => { const r = recordDe(estado, id, new Date(anio, m, 1).getTime(), new Date(anio, m + 1, 1).getTime()); return r && { ...r, global: r.mejor.serie === g.mejor.serie }; });
 }
 export function textoSerie(tipo, s) {
   const u = unidadDe(tipo).corta;
