@@ -12,8 +12,13 @@ export const TIPOS = {
   multipower: { nombre: 'Multipower', paso: 2.5, inicio: 20, ayuda: 'kg de los discos que pones, sin contar la barra' },
   una: { nombre: 'Una mancuerna', paso: 2, inicio: 8, ayuda: 'kg de la mancuerna' },
   rusa: { nombre: 'Pesa rusa', paso: 4, inicio: 8, ayuda: 'kg de cada pesa' },
-  disco: { nombre: 'Un disco', paso: 2.5, inicio: 5, ayuda: 'kg del disco' },
-  corporal: { nombre: 'Peso corporal', paso: 2.5, inicio: 0, ayuda: 'kg añadidos (0 sin lastre)' },
+  disco: { nombre: 'Disco, balón o saco', paso: 2.5, inicio: 5, ayuda: 'kg del disco, el balón o el saco' },
+  // libre: se puede hacer sin poner peso. mide: en vez de repeticiones, segundos o minutos.
+  corporal: { nombre: 'Peso corporal', paso: 2.5, inicio: 0, ayuda: 'kg añadidos (0 sin lastre)', libre: true },
+  goma: { nombre: 'Goma', paso: 2.5, inicio: 0, ayuda: 'kg de la goma si los sabes (0 si no)', libre: true },
+  cintas: { nombre: 'Cintas de suspensión', paso: 2.5, inicio: 0, ayuda: 'kg añadidos (0 sin lastre)', libre: true },
+  aguante: { nombre: 'Por tiempo', paso: 2.5, inicio: 0, ayuda: 'kg añadidos (0 sin lastre)', libre: true, mide: 'segundos' },
+  cardio: { nombre: 'Minutos y km', paso: 0.5, inicio: 0, ayuda: 'km (0 si no los sabes)', libre: true, mide: 'minutos' },
 };
 
 // horas: lo que tarda en enfriarse. Es una estimación general, no una medida.
@@ -46,6 +51,9 @@ export const GRUPOS = {
   triceps: { nombre: 'Tríceps', musculos: ['triceps'], meta: 8 },
   pierna: { nombre: 'Pierna', musculos: ['cuadriceps', 'femoral', 'gluteo', 'gemelo', 'aductor'], meta: 12 },
   abdomen: { nombre: 'Abdomen', musculos: ['abdomen', 'oblicuos'], meta: 6 },
+  // Sin músculos: no cuentan para las series de la semana ni para la recuperación. icono: el dibujo del botón.
+  cardio: { nombre: 'Cardio', musculos: [], icono: 'correr-cinta' },
+  movilidad: { nombre: 'Movilidad', musculos: [], icono: 'estirar-femoral' },
 };
 
 // id | nombre | tipo | descanso (s) | principales | secundarios | técnica (3 pasos) | error típico
@@ -132,12 +140,24 @@ const OTROS = {
   'crunch-polea': 'encogimiento abdominal cable', 'crunch-maquina': 'encogimiento abdominal', 'elevacion-piernas': 'colgado', rueda: 'ab wheel',
 };
 
+// Gasto del cardio: cuántas veces lo que se gasta en reposo. Del Compendio de Actividades Físicas de 2024 (pacompendium.com); al lado, su código.
+export const MET = {
+  'correr-cinta': 7.5 /* 12020 */, correr: 7.5 /* 12020 */, sprints: 11 /* 02214 */, 'andar-cinta': 3.8 /* 17355 */, andar: 3.8 /* 17190 */, 'andar-cuesta': 7 /* 17035 */, senderismo: 6 /* 17080 */,
+  'bici-estatica': 6.8 /* 01200 */, spinning: 9 /* 01270 */, bici: 7 /* 01014 */, 'bici-aire': 6.8 /* 01200 */, 'bici-brazos': 2.8 /* 02115 */, eliptica: 5 /* 02048 */, escaladora: 9.3 /* 02065 */, 'subir-escaleras': 6.8 /* 17131 */,
+  'remo-ergometro': 5 /* 02071 */, 'esqui-ergometro': 6.8 /* 02080 */, comba: 11 /* 02068 */, 'cuerdas-batalla': 7.5 /* 02020 */, boxeo: 5.8 /* 15110 */, kickboxing: 7.3 /* 15457 */, natacion: 6 /* 18310 */, patinar: 7 /* 19030, 15590 */,
+  esqui: 6.3 /* 19160 */, snowboard: 6.3 /* 19160 */, escalada: 5.8 /* 15537 */, hiit: 7 /* 02210 */, aerobic: 7.3 /* 02000 */, circuito: 5 /* 02035 */, futbol: 7 /* 15610 */, baloncesto: 6 /* 15050 */, tenis: 6.8 /* 15675 */,
+  yoga: 2.3 /* 02175 */, pilates: 2.8 /* 02105 */, estiramientos: 2.3 /* 02101 */, calentamiento: 3.5 /* 02030 */,
+};
+// Si apunta los km, el gasto sale de la velocidad: [desde km/h, veces]. Códigos 17349 a 17364 y 12020 a 12100.
+const ANDANDO = [[0, 3], [4, 3.5], [4.8, 3.8], [5.6, 4.8], [6.4, 5.8], [7.2, 6.8]], CORRIENDO = [[0, 7.5], [8, 8.5], [8.8, 9], [9.6, 9.3], [10.8, 10.5], [11.3, 11], [12.1, 11.8], [12.9, 12], [13.8, 12.5]];
+export const RITMOS = { andar: ANDANDO, 'andar-cinta': ANDANDO, correr: CORRIENDO, 'correr-cinta': CORRIENDO };
+
 // solo: ya se hace con un lado o no tiene sentido hacerlo así, y no ofrece el unilateral.
-const leer = ([grupo, filas]) => filas.trim().split('\n').map((f) => {
+const leer = ([grupo, filas = '']) => filas.trim().split('\n').filter(Boolean).map((f) => {
   const [ide, nombre, tipo, desc, p, s, tec, evita, otros] = f.split('|'), id = ide.replace('*', '');
-  return { id, nombre, grupo, tipo, desc: +desc, p: p.split(','), s: s ? s.split(',') : [], tec: tec.split(';'), evita, otros: otros ?? OTROS[id] ?? '', solo: ide.endsWith('*') };
+  return { id, nombre, grupo, tipo, desc: +desc, p: p.split(','), s: s ? s.split(',') : [], tec: tec.split(';'), evita, otros: otros ?? OTROS[id] ?? '', solo: ide.endsWith('*'), ...(MET[id] && { met: MET[id] }) };
 });
-export const EJERCICIOS = Object.keys(TABLA).flatMap((g) => [...leer([g, TABLA[g]]), ...leer([g, MAS[g]])]);
+export const EJERCICIOS = Object.keys(GRUPOS).flatMap((g) => [...leer([g, TABLA[g]]), ...leer([g, MAS[g]])]);
 
 // Las rutinas que la app traía hechas. Jorge no las quiere (29/12/2026): se quitan al abrir la app o al recuperar una copia vieja.
 // Solo si conservan su nombre: con otro nombre es que se la quedó como suya. Los entrenos hechos con ellas no se tocan.

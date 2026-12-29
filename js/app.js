@@ -242,7 +242,7 @@ function teclear(v) {
   if (v === 'discos') { const kg = s.kg ?? sug.kg; return kg ? abrir(V.discos(kg, e.ajustes.barra)) : avisar('Pon primero el peso'); }
   if (v === 'mas' || v === 'menos') {
     const t = TIPOS[tipoDe(x)], sig = v === 'mas' ? 1 : -1, act = s[campo] ?? sug[campo];
-    if (campo === 'reps') return poner(Math.min(999, Math.max(1, (act || 0) + sig)));
+    if (campo === 'reps') return poner(Math.min(999, Math.max(1, (act || 0) + sig * (t.mide === 'segundos' ? 5 : 1))));
     return poner(act == null ? t.inicio : Math.min(2000, Math.max(0, Math.round((act + sig * t.paso) * 100) / 100)));
   }
   const base = v === 'borrar' ? (buf ?? L.num(s[campo] ?? sug[campo]).replace('.', '')).slice(0, -1) : (buf ?? '') + v;
@@ -270,7 +270,7 @@ function marcar(i, j) {
   latir();
   pintarBloque(i);
   // Lo pidió él: enterarse al momento de si va mejor o peor, sin tener que ir a compararlo.
-  const dif = !a.editaDe && L.compararSerie(s, V.anteriorDe(x, j, V.ultimasDe(e, x)));
+  const dif = !a.editaDe && L.compararSerie(s, V.anteriorDe(x, j, V.ultimasDe(e, x)), tipo);
   if (record) avisar(`Récord: ${L.textoSerie(tipo, s)}${dif && dif.estado === 'mas' ? `. ${dif.frase}` : ''}`, 3600, 'oro');
   else if (dif && !L.esTramo(s)) avisar(dif.frase, 3000, dif.estado);
   if (x.series.every((y) => y.hecha)) { const k = a.ejercicios.findIndex((y, n) => n > i && y.series.some((z) => !z.hecha)); if (k >= 0) setTimeout(() => aLaVista($('mejora-' + i) ?? $('ej-' + k)), 350); else if (a.grupos && !quedan) setTimeout(() => aLaVista($('anadir-ej'), 'center'), 350); }
@@ -325,7 +325,7 @@ async function menuEjercicio(i) {
   const a = e.activa, x = a.ejercicios[i], ej = L.buscarEjercicio(e, x.ej), n = a.ejercicios.length;
   const v = await esperar(V.opciones(ej.nombre, [
     { v: 'como', t: 'Cómo se hace', icono: 'lupa' }, { v: 'cambiar', t: 'Cambiar por otro', sub: 'Si la máquina está ocupada', icono: 'cambiar' },
-    ...(ej.tipo === 'corporal' ? [] : [{ v: 'calentar', t: 'Añadir calentamiento', sub: 'Calcula las series según tu peso', icono: 'llama' }]),
+    ...(L.esLibre(ej.tipo) ? [] : [{ v: 'calentar', t: 'Añadir calentamiento', sub: 'Calcula las series según tu peso', icono: 'llama' }]),
     { v: 'nota', t: 'Nota', sub: 'Se queda para la próxima vez', icono: 'nota' },
     ...(i > 0 ? [{ v: 'subir', t: 'Subir', icono: 'arriba' }] : []), ...(i < n - 1 ? [{ v: 'bajar', t: 'Bajar', icono: 'abajo' }] : []),
     { v: 'quitar', t: 'Quitar del entreno', icono: 'quitar', clase: 'peligro' }]));
@@ -493,7 +493,7 @@ const acciones = {
   'editar-rutina': () => { ui.editando = ui.editando ? null : partes()[1]; pintar(); scrollTo(0, 0); },
   'rej-mover': (d) => { moverEn(rutinaAbierta().ejercicios, +d.i, +d.s); cambio(); },
   'rej-quitar': (d) => { rutinaAbierta().ejercicios.splice(+d.i, 1); cambio(); },
-  'rej-anadir': () => { const r = rutinaAbierta(); elegirEjercicio((id) => { r.ejercicios.push({ ej: id, series: 3, min: 8, max: 12, desc: L.buscarEjercicio(e, id).desc }); cambio(); }); },
+  'rej-anadir': () => { const r = rutinaAbierta(); elegirEjercicio((id) => { r.ejercicios.push(L.deEntrada(L.buscarEjercicio(e, id))); cambio(); }); },
   'borrar-rutina': async () => {
     const r = rutinaAbierta();
     if (!await confirmar(`¿Borrar ${r.nombre}?`, 'Los entrenos que ya hiciste con ella no se borran.', 'Borrar rutina', 'Dejarla')) return;
@@ -581,8 +581,10 @@ const acciones = {
   'guardar-ejercicio': () => {
     const nombre = $('c-nombre').value.trim(), grupo = $('c-grupo').value;
     if (!nombre) return $('c-nombre').focus();
-    const id = 'p' + Date.now();
-    e.propios.push({ id, nombre, grupo, tipo: $('c-tipo').value, desc: 90, p: [GRUPOS[grupo].musculos[0]], s: [], tec: [], evita: '' });
+    const id = 'p' + Date.now(), elegido = $('c-tipo').value;
+    // El cardio y los estiramientos van por tiempo aunque no lo haya cambiado.
+    const tipo = GRUPOS[grupo].musculos.length || TIPOS[elegido].mide ? elegido : grupo === 'cardio' ? 'cardio' : 'aguante';
+    e.propios.push({ id, nombre, grupo, tipo, desc: 90, p: GRUPOS[grupo].musculos.slice(0, 1), s: [], tec: [], evita: '' });
     guardar();
     dialogo.close();
     alEscoger(id);
@@ -652,7 +654,7 @@ document.addEventListener('change', (ev) => {
   if (d.c === 'objetivo') {
     const x = rutinaAbierta().ejercicios[+d.i], n = L.leerNumero(t.value);
     if (n != null && (n >= 1 || d.campo === 'desc')) {
-      x[d.campo] = Math.min({ series: 20, desc: 600 }[d.campo] ?? 100, Math.round(n));
+      x[d.campo] = Math.min({ series: 20, desc: 600 }[d.campo] ?? 600, Math.round(n));
       if (d.campo === 'min') x.max = Math.max(x.max, x.min);
       if (d.campo === 'max') x.min = Math.min(x.min, x.max);
     }
