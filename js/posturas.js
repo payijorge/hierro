@@ -205,7 +205,9 @@ export const mas = (P) => {
     'sentadilla-sissy': dos({ c: [94, 122], t: -34, p: [84, 174], m: [114, 100], pie: 40 }, { c: [92, 92], t: -2, p: [86, 174], m: [114, 90], pie: 20 }, { k: 0 }),
     'sentadilla-pared': dos({ c: [70, 134], t: 0, p: [112, 176], m: [92, 126] }, { c: [70, 132], t: 0, p: [112, 176], m: [92, 124] }, { mueble: 'paredI' }),
     'sentadilla-cosaca': F({ y: 138, rod: [146, 126], pies: [138, 174], rodI: [136, 156], piesI: [172, 176], m: [6, 26] }, { y: 100, rod: [126, 138], pies: [138, 174], rodI: [136, 140], piesI: [160, 174], m: [6, 26] }, { k: 0 }),
-    'sentadilla-pendulo': como('hack', { con: 'cojinHombro', carga: 1 }),
+    // Péndulo: el brazo gira delante, a la altura de la cabeza. Palanca: gira detrás. El cuerpo va en arco alrededor de ese punto.
+    'sentadilla-pendulo': dos({ c: [101.7, 131.9], t: -16, p: [138, 155], m: [102.6, 78] }, { c: [73, 103.7], t: 6, p: [138, 155], m: [94, 54] }, { k: 0, pie: -50, mueble: 'pendulo', con: 'pendulo', eje: [160, 44] }),
+    'sentadilla-palanca': dos({ c: [90.3, 140], t: 2, p: [118, 170], m: [108, 86] }, { c: [79, 97.7], t: -6, p: [118, 170], m: [90, 43] }, { k: 0, pie: -12, mueble: 'palancaS', con: 'palancaS', eje: [14, 100] }),
     'sentadilla-v': dos({ ...abajo(22, 76), m: [108, 86] }, { ...arriba, m: [112, 40] }, { k: 0, con: 'cojinHombro', carga: 1 }),
     'sentadilla-cinturon': dos({ ...abajo(10, 74), m: [120, 96] }, { ...arriba, t: 0, m: [130, 76] }, { k: 0, con: 'cintura' }),
     'sentadilla-mina': dos({ ...abajo(24, 72), m: [112, 100] }, { ...arriba, t: 6, m: [122, 56] }, { k: 0, con: 'mina', eje: [186, 180] }),

@@ -86,7 +86,7 @@ export function filtrarEjercicios(estado, texto, grupo) {
   const hechos = new Set(estado.sesiones.flatMap((s) => s.ejercicios.map((x) => x.ej)).filter(esUni));
   return todos.flatMap((e) => (admiteUni(e) && (pide || hechos.has(e.id + UNI)) ? [e, enUni(e)] : [e])).filter((e) => {
     if (grupo?.length && !(Array.isArray(grupo) ? grupo.includes(e.grupo) : grupo === e.grupo)) return false;
-    const donde = sinTildes(`${e.nombre} ${GRUPOS[e.grupo].nombre} ${TIPOS[e.tipo].nombre} ${e.otros ?? ''} ${e.uni ? (e.grupo === 'pierna' ? 'a una pierna' : 'a un brazo a una mano') : ''}`);
+    const donde = sinTildes(`${e.nombre} ${GRUPOS[e.grupo].nombre} ${TIPOS[e.tipo].nombre} ${e.otros ?? ''} ${e.tipo === 'palancas' ? 'palanca' : ''} ${e.uni ? (e.grupo === 'pierna' ? 'a una pierna' : 'a un brazo a una mano') : ''}`);
     return palabras.every((p) => donde.includes(p));
   });
 }

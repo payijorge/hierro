@@ -216,6 +216,8 @@ const MUEBLE = {
   paralelas: () => pata([82, 114], [124, 114]) + pata([122, 114], [122, 184]),
   prensa: () => pata([20, 184], [100, 184]) + pata([96, 176], [170, 96]) + cojin([22, 122], [58, 158]) + cojin([60, 162], [84, 160]),
   hack: () => pata([40, 184], [140, 184]) + pata([36, 28], [112, 176]) + cojin([52, 48], [80, 100], 7),
+  pendulo: () => pata([24, 184], [190, 184]) + pata([160, 44], [178, 184]) + pata([168, 108], [160, 134]) + '<path class="plat" d="M129 176L163 136"/>',
+  palancaS: () => pata([10, 184], [156, 184]) + pata([14, 100], [26, 184]) + pata([146, 172], [146, 184]) + '<path class="plat" d="M92 182L154 169"/>',
   predicador: () => pata([84, 150], [84, 184]) + pata([118, 116], [118, 184]) + cojin([66, 150], [96, 150]) + cojin([100, 94], [130, 122]),
   apoyoT: () => '<rect class="maq" x="30" y="177" width="62" height="8" rx="2"/>' + pata([117, 100], [98, 182]) + pata([117, 102], [182, 184]) + cojin([108, 106], [129, 88], 9),
   escalon: () => '<rect class="maq" x="84" y="176" width="42" height="9" rx="2"/>',
@@ -259,6 +261,20 @@ function equipo(e, x, p) {
     const b = sum(sum(x.S, x.u, 9), x.f, 1), z = sum(sum(b, x.f, -26), x.u, 2);
     medio += `<path class="pal" d="M${P(z)}L${P(b)}"/>`; delante += `<path class="coj" stroke-width="7" d="M${P(sum(b, x.f, -8))}L${P(sum(b, x.f, 7))}"/>`;
     if (e.carga) detras += disco(z[0], z[1], 15);
+  }
+  if (e.con === 'pendulo' || e.con === 'palancaS') {
+    // Respaldo y cojines de los hombros, sujetos a un brazo que gira en el eje.
+    const b = x.T(1.14, -12), d = uni(res(x.S, e.eje)), n = nor(d), sigue = (a, l) => sum(sum(e.eje, d, a), n, l);
+    medio += cojin(x.T(0.02, -17), x.T(1.5, -14), 7);
+    delante += cojin(x.T(1.17, -9), x.T(1.17, 7), 7);
+    if (e.con === 'pendulo') {
+      // Los discos van al final del brazo, por detrás, y el contrapeso cuelga delante.
+      const z = sigue(lar(res(x.S, e.eje)) + 32, 0), k = sigue(-20, -24);
+      detras += disco(z[0], z[1], 15) + `<path class="pal" d="M${P(z)}L${P(e.eje)}L${P(k)}"/>` + disco(k[0], k[1], 10) + polea(e.eje);
+    } else {
+      const z = x.T(0.05, -30);
+      detras += `<path class="pal" d="M${P(e.eje)}L${P(b)}M${P(sum(e.eje, [2, 12]))}L${P(x.T(0.1, -17))}"/>` + polea(e.eje) + disco(z[0], z[1], 15);
+    }
   }
   if (e.con === 'cojinPierna') { const k = [x.pie[0] - 4, x.pie[1] - 50]; delante += `<path class="coj" stroke-width="9" d="M${P(sum(k, [-13, 0]))}L${P(sum(k, [9, 0]))}"/>`; medio += `<path class="pal" d="M${P(k)}L156 ${f1(k[1] + 4)}V178"/>` + disco(156, k[1] + 4, 14); }
   if (e.con === 'cintura') { const b = sum(x.c, x.f, 9), z = [b[0] + 6, 172]; medio += cable(b, z); delante += disco(z[0], z[1], 11) + `<path class="agarre" d="M${P(sum(x.c, x.f, -9))}L${P(b)}"/>`; detras += pata([138, 72], [138, 184]) + pata([126, 72], [140, 72]); }
