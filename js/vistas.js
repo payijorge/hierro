@@ -1,5 +1,5 @@
 // Pantallas. Cada función recibe el estado y devuelve HTML; no cambia nada.
-import { TIPOS, GRUPOS, MUSCULOS, RANGOS } from './datos.js';
+import { EJERCICIOS, TIPOS, GRUPOS, MUSCULOS, RANGOS } from './datos.js';
 import * as L from './logica.js';
 import { cuerpo, ladoDe } from './cuerpo.js';
 import { figura, fase } from './figura.js';
@@ -319,7 +319,7 @@ export function rutina(e, ui, id) {
 const iconoGrupo = (x) => crudo(x.musculos.length ? cuerpo(Object.fromEntries(x.musculos.map((m) => [m, 0.75])), { ver: ladoDe(x.musculos[0]) }) : figura(L.buscarEjercicio({ propios: [] }, x.icono)));
 const filtros = (activo, accion) => html`<div class="carril filtros" role="group" aria-label="Músculo">${Object.entries(GRUPOS).sort(([a], [b]) => (Array.isArray(activo) ? activo.includes(b) - activo.includes(a) : 0)).map(([g, x]) => html`<button data-a="${accion}" data-v="${g}" aria-pressed="${String([].concat(activo ?? []).includes(g))}">${iconoGrupo(x)}<span>${x.nombre}</span></button>`)}</div>`;
 export function ejercicios(e, ui) {
-  return html`${cab('Ejercicios', html`<button class="redondo" data-a="crear-suelto" aria-label="Crear ejercicio propio">${IC.mas}</button>`, false)}
+  return html`${cab('Ejercicios', html`<small class="cuantos">${L.num(EJERCICIOS.length + e.propios.length)}<span> en total</span></small><button class="redondo" data-a="crear-suelto" aria-label="Crear ejercicio propio">${IC.mas}</button>`, false)}
     <label class="busca">${IC.lupa}<input id="busca-l" type="search" placeholder="Buscar" aria-label="Buscar ejercicio" autocomplete="off" data-c="busca-l" value="${ui.busca}"></label>
     ${filtros(ui.grupo, 'grupo')}<div class="rejilla" id="biblioteca">${biblioteca(e, ui)}</div>`;
 }
