@@ -76,7 +76,7 @@ function pintar() {
     recuperacion: () => V.recuperacion(e, ahora), logros: () => V.logros(e, ahora), calorias: () => V.comoCalorias(e, ahora),
     rutinas: () => V.rutinas(e, ahora), historial: () => V.historial(e, ui), rutina: () => V.rutina(e, ui, id), orden: () => V.orden(e),
     progreso: () => V.progreso(e, ui, id, ahora), sesion: () => V.sesion(e, id),
-    ejercicios: () => V.ejercicios(e, ui), ejercicio: () => V.ejercicio(e, ui, id), ajustes: () => V.ajustes(e, ui, ahora),
+    ejercicios: () => V.ejercicios(e, ui, id, ahora), ejercicio: () => V.ejercicio(e, ui, id, ahora), ajustes: () => V.ajustes(e, ui, ahora),
   }[ruta]?.();
   if (!v) return cambiarPor('');
   const clave = `${ruta}/${id ?? ''}`, misma = clave === rutaAnterior;
@@ -645,7 +645,7 @@ document.addEventListener('input', (ev) => {
   const t = ev.target, c = t.dataset.c;
   if (c === 'escalera') $('e-ver').textContent = V.verEscalera(leerEscalera().esc);
   if (c === 'busca') refrescarLista();
-  else if (c === 'busca-l') { ui.busca = t.value; $('biblioteca').innerHTML = V.biblioteca(e, ui); dibujar(vista); }
+  else if (c === 'busca-l') { ui.busca = t.value; $('biblioteca').innerHTML = V.biblioteca(e, ui, partes()[1], Date.now()); dibujar(vista); }
   else if (c === 'r-nombre') { rutinaAbierta().nombre = t.value.trim() || 'Rutina'; guardar(); }
 });
 document.addEventListener('change', (ev) => {

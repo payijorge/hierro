@@ -157,8 +157,8 @@ export function historial(estado, ejId, antesDe = Infinity) {
     .map((s) => ({ sesion: s, series: s.ejercicios.filter((e) => e.ej === ejId).flatMap((e) => e.series) }))
     .filter((x) => x.series.length).sort((a, b) => a.sesion.inicio - b.sesion.inicio);
 }
-// En cardio mandan los km; los minutos, solo si no los apunta.
-export const puntos = (tipo, s) => (tipo === 'cardio' ? s.kg * 1000 || s.reps : esLibre(tipo) ? s.kg * 1000 + s.reps : fuerza(s));
+// En cardio mandan los km y, con los mismos, tardar menos; sin km, cuentan los minutos.
+export const puntos = (tipo, s) => (tipo === 'cardio' ? (s.kg ? s.kg * 1e6 - s.reps : s.reps) : esLibre(tipo) ? s.kg * 1000 + s.reps : fuerza(s));
 export const mejorSerie = (tipo, series) => efectivas(series).reduce((m, s) => (!m || puntos(tipo, s) > puntos(tipo, m) ? s : m), null);
 export const masPesada = (series) => efectivas(series).reduce((m, s) => (!m || s.kg > m.kg || (s.kg === m.kg && s.reps > m.reps) ? s : m), null);
 // Es récord mover más peso que nunca, o mejorar la fuerza estimada. El calentamiento no cuenta.
@@ -166,6 +166,19 @@ export function esRecord(tipo, serie, anteriores) {
   const antes = efectivas(anteriores);
   if (!antes.length || serie.t === 'C') return false;
   return serie.kg > masPesada(antes).kg || puntos(tipo, serie) > puntos(tipo, mejorSerie(tipo, antes)) + 1e-9;
+}
+// Su récord en un ejercicio y el día que lo hizo. peso: la serie más pesada, solo si es otra. Si lo ha igualado después, vale la primera vez.
+export function recordDe(estado, id) {
+  const { tipo } = buscarEjercicio(estado, id), h = historial(estado, id), todas = h.flatMap((x) => x.series);
+  const mejor = mejorSerie(tipo, todas), peso = masPesada(todas);
+  if (!mejor) return null;
+  const con = (serie) => ({ serie, sesion: h.find((x) => x.series.includes(serie)).sesion });
+  return { tipo, mejor: con(mejor), peso: peso.kg > mejor.kg ? con(peso) : null };
+}
+export function recordsPorGrupo(estado, texto = '', grupo = null) {
+  const hechos = new Set(estado.sesiones.flatMap((s) => s.ejercicios.map((x) => x.ej)));
+  const l = filtrarEjercicios(estado, texto, grupo).filter((ej) => hechos.has(ej.id)).map((ej) => ({ ej, ...recordDe(estado, ej.id) })).filter((x) => x.mejor);
+  return Object.keys(GRUPOS).map((g) => ({ grupo: g, lista: l.filter((x) => x.ej.grupo === g).sort((a, b) => a.ej.nombre.localeCompare(b.ej.nombre, 'es')) })).filter((x) => x.lista.length);
 }
 export function textoSerie(tipo, s) {
   const u = unidadDe(tipo).corta;

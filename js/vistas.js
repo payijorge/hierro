@@ -318,12 +318,27 @@ export function rutina(e, ui, id) {
 // El cardio y la movilidad no tienen un músculo que encender: llevan su dibujo.
 const iconoGrupo = (x) => crudo(x.musculos.length ? cuerpo(Object.fromEntries(x.musculos.map((m) => [m, 0.75])), { ver: ladoDe(x.musculos[0]) }) : figura(L.buscarEjercicio({ propios: [] }, x.icono)));
 const filtros = (activo, accion) => html`<div class="carril filtros" role="group" aria-label="Músculo">${Object.entries(GRUPOS).sort(([a], [b]) => (Array.isArray(activo) ? activo.includes(b) - activo.includes(a) : 0)).map(([g, x]) => html`<button data-a="${accion}" data-v="${g}" aria-pressed="${String([].concat(activo ?? []).includes(g))}">${iconoGrupo(x)}<span>${x.nombre}</span></button>`)}</div>`;
-export function ejercicios(e, ui) {
-  return html`${cab('Ejercicios', html`<small class="cuantos">${L.num(EJERCICIOS.length + e.propios.length)}<span> en total</span></small><button class="redondo" data-a="crear-suelto" aria-label="Crear ejercicio propio">${IC.mas}</button>`, false)}
+export function ejercicios(e, ui, sub, ahora = Date.now()) {
+  const rec = sub === 'records', n = rec ? L.recordsPorGrupo(e).reduce((t, g) => t + g.lista.length, 0) : EJERCICIOS.length + e.propios.length;
+  return html`${cab('Ejercicios', html`<small class="cuantos">${L.num(n)}<span> ${rec ? (n === 1 ? 'récord' : 'récords') : 'en total'}</span></small><button class="redondo" data-a="crear-suelto" aria-label="Crear ejercicio propio">${IC.mas}</button>`, false)}
+    <nav class="tramos dos" aria-label="Apartado"><a href="#/ejercicios" ${si(!rec, 'aria-current="true"')}>Todos</a><a href="#/ejercicios/records" ${si(rec, 'aria-current="true"')}>Mis récords</a></nav>
     <label class="busca">${IC.lupa}<input id="busca-l" type="search" placeholder="Buscar" aria-label="Buscar ejercicio" autocomplete="off" data-c="busca-l" value="${ui.busca}"></label>
-    ${filtros(ui.grupo, 'grupo')}<div class="rejilla" id="biblioteca">${biblioteca(e, ui)}</div>`;
+    ${filtros(ui.grupo, 'grupo')}<div class="${rec ? '' : 'rejilla'}" id="biblioteca">${biblioteca(e, ui, sub, ahora)}</div>`;
 }
-export const biblioteca = (e, ui) => {
+// El día de un récord, con el año si no es de este.
+const cuando = (ms, ahora) => `${fechaCorta(ms)}${new Date(ms).getFullYear() === new Date(ahora).getFullYear() ? '' : ` ${new Date(ms).getFullYear()}`}, ${L.haceCuanto(ms, ahora)}`;
+function misRecords(e, ui, ahora) {
+  const l = L.recordsPorGrupo(e, ui.busca, ui.grupo);
+  if (!l.length) return html`<p class="vacio">${ui.busca || ui.grupo ? 'Aquí no tienes ningún récord todavía.' : 'Aquí saldrá tu mejor marca de cada ejercicio. Se apunta sola al terminar un entreno.'}</p>`;
+  return html`${l.map((g) => html`<h3 class="apartado">${GRUPOS[g.grupo].nombre}</h3><ul class="tarjeta lista-ej marcas">${g.lista.map((x) => html`<li><a href="#/ejercicio/${encodeURIComponent(x.ej.id)}" data-pest="progreso">${mini(x.ej)}<span class="crece">${x.ej.nombre}<small>${mayus(cuando(x.mejor.sesion.inicio, ahora))}</small></span><span class="tope"><b>${L.textoSerie(x.tipo, x.mejor.serie)}</b>${x.peso && html`<small>Más peso: ${L.textoSerie(x.tipo, x.peso.serie)}</small>`}</span></a></li>`)}</ul>`)}`;
+}
+// En la ficha del ejercicio, lo primero: su récord. Al tocarlo se abre el entreno de ese día.
+function tuRecord(e, id, ahora) {
+  const r = L.recordDe(e, id), fila = (rotulo, x) => html`<a href="#/sesion/${x.sesion.id}"><span class="crece">${rotulo}<small>${mayus(cuando(x.sesion.inicio, ahora))}</small></span><b>${L.textoSerie(r.tipo, x.serie)}</b>${IC.sigue}</a>`;
+  return r && html`<section class="tarjeta tu-record">${IC.trofeo}<div class="crece">${fila('Tu récord', r.mejor)}${r.peso && fila('Más peso', r.peso)}</div></section>`;
+}
+export const biblioteca = (e, ui, sub, ahora) => {
+  if (sub === 'records') return misRecords(e, ui, ahora);
   const l = L.filtrarEjercicios(e, ui.busca, ui.grupo);
   return l.length ? html`${l.map((x) => html`<a href="#/ejercicio/${encodeURIComponent(x.id)}">${crudo(luego(x))}<b>${x.nombre}</b><small>${TIPOS[x.tipo].nombre}</small></a>`)}` : html`<p class="vacio">No hay ninguno con ese nombre.</p>`;
 };
@@ -331,7 +346,7 @@ function seriesHechas(tipo, series) {
   let n = 0;
   return L.agrupar(series).map((s) => { if (s.t !== 'C') n++; return html`<li class="${s.lista.length > 1 ? 'larga' : ''}"><span class="num t${s.t}">${s.t === 'N' ? n : s.t.toUpperCase()}</span>${s.lista.length > 1 ? L.textoSerie(tipo, { kg: s.kg, reps: s.lista.join('-') }) : L.textoSerie(tipo, s)}</li>`; });
 }
-export function ejercicio(e, ui, id) {
+export function ejercicio(e, ui, id, ahora = Date.now()) {
   const ej = L.buscarEjercicio(e, id);
   if (!L.existeEjercicio(e, id)) return null;
   const h = L.historial(e, id), propio = e.propios.some((x) => x.id === id);
@@ -339,6 +354,7 @@ export function ejercicio(e, ui, id) {
   const calor = { ...Object.fromEntries(ej.s.map((m) => [m, 0.35])), ...Object.fromEntries(ej.p.map((m) => [m, 0.8])) };
   return html`${cab(ej.nombre, propio && html`<button class="redondo" data-a="borrar-propio" data-id="${id}" aria-label="Borrar ejercicio">${IC.quitar}</button>`)}
     <div class="escena"><svg class="fig" viewBox="0 0 200 200" role="img" aria-label="Movimiento de ${ej.nombre}" data-anima="${id}">${crudo(figura(ej, undefined, true))}</svg></div>
+    ${tuRecord(e, id, ahora)}
     <div class="tramos" role="group" aria-label="Apartado">${[['tecnica', 'Técnica'], ['progreso', 'Progreso'], ['historial', 'Historial']].map(([v, t]) => html`<button data-a="pest" data-v="${v}" aria-pressed="${String(pest === v)}">${t}</button>`)}</div>
     ${pest === 'tecnica' ? html`
       ${ej.tec.length > 0 && html`<ol class="pasos">${ej.tec.map((t) => html`<li>${t}</li>`)}</ol><p class="evita"><b>Evita:</b> ${ej.evita}</p>`}
@@ -490,7 +506,7 @@ export function grafica(d) {
   const pt = p.map((q) => [X(q).toFixed(1), Y(q.v).toFixed(1)]), u = pt.at(-1), ln = pt.map((q) => q.join()).join(' ');
   return html`<div class="lectura" id="lectura" aria-live="polite">${lectura(d.unidad, p.at(-1))}</div>
     <svg class="grafica toca" id="grafica" tabindex="0" viewBox="0 0 ${w} ${h}" role="img" data-unidad="${d.unidad}" data-p="${JSON.stringify(p.map((q, i) => ({ t: q.t, v: q.v, mejor: q.mejor, x: +pt[i][0], y: +pt[i][1] })))}" aria-label="De ${L.num(p[0].v)} a ${L.num(p.at(-1).v)} ${d.unidad} en ${p.length} registros">
-      <defs><linearGradient id="fundido" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6db8ff" stop-opacity=".32"/><stop offset="1" stop-color="#6db8ff" stop-opacity="0"/></linearGradient></defs>
+      <defs><linearGradient id="fundido" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8f8f" stop-opacity=".32"/><stop offset="1" stop-color="#ff8f8f" stop-opacity="0"/></linearGradient></defs>
       ${t.map((v) => html`<line class="reja" x1="${x0}" x2="${w}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ejey" x="${x0 - 6}" y="${Y(v) + 4}">${v >= 10000 ? `${L.num(v / 1000, 1)}K` : L.num(v)}</text>`)}
       ${d.meta && html`<line class="meta" x1="${x0}" x2="${w}" y1="${Y(d.meta)}" y2="${Y(d.meta)}"/><text class="ejex fin" x="${w}" y="${Y(d.meta) - 5}">Objetivo ${L.num(d.meta, 1)}</text>`}
       <polygon fill="url(#fundido)" points="${pt[0][0]},${y1} ${ln} ${u[0]},${y1}"/>
