@@ -154,10 +154,13 @@ export const MET = {
 const ANDANDO = [[0, 3], [4, 3.5], [4.8, 3.8], [5.6, 4.8], [6.4, 5.8], [7.2, 6.8]], CORRIENDO = [[0, 7.5], [8, 8.5], [8.8, 9], [9.6, 9.3], [10.8, 10.5], [11.3, 11], [12.1, 11.8], [12.9, 12], [13.8, 12.5]];
 export const RITMOS = { andar: ANDANDO, 'andar-cinta': ANDANDO, correr: CORRIENDO, 'correr-cinta': CORRIENDO };
 
+// Los que también salen al elegir otro músculo. Cuentan para el suyo.
+const TAMBIEN = { 'fondos-asistidos': ['triceps'] };
+
 // solo: ya se hace con un lado o no tiene sentido hacerlo así, y no ofrece el unilateral.
 const leer = ([grupo, filas = '']) => filas.trim().split('\n').filter(Boolean).map((f) => {
   const [ide, nombre, tipo, desc, p, s, tec, evita, otros] = f.split('|'), id = ide.replace('*', '');
-  return { id, nombre, grupo, tipo, desc: +desc, p: p.split(','), s: s ? s.split(',') : [], tec: tec.split(';'), evita, otros: otros ?? OTROS[id] ?? '', solo: ide.endsWith('*'), ...(MET[id] && { met: MET[id] }) };
+  return { id, nombre, grupo, tipo, desc: +desc, p: p.split(','), s: s ? s.split(',') : [], tec: tec.split(';'), evita, otros: otros ?? OTROS[id] ?? '', solo: ide.endsWith('*'), ...(TAMBIEN[id] && { tambien: TAMBIEN[id] }), ...(MET[id] && { met: MET[id] }) };
 });
 export const EJERCICIOS = Object.keys(GRUPOS).flatMap((g) => [...leer([g, TABLA[g]]), ...leer([g, MAS[g]])]);
 

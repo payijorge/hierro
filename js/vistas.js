@@ -356,10 +356,11 @@ function tuRecord(e, id, ahora) {
   const r = L.recordDe(e, id), fila = (rotulo, x) => html`<a href="#/sesion/${x.sesion.id}"><span class="crece">${rotulo}<small>${mayus(cuando(x.sesion.inicio, ahora))}</small></span><b class="${L.esAsistida(r.tipo) ? 'largo' : ''}">${L.textoSerie(r.tipo, x.serie)}</b>${IC.sigue}</a>`;
   return r && html`<section class="tarjeta tu-record">${IC.trofeo}<div class="crece">${fila('PR global', r.mejor)}${r.peso && fila('Más peso', r.peso)}</div></section>`;
 }
+const DE_OTRO = html`<p class="nota de-otro">En ese músculo no está, pero sí en otros:</p>`;
 export const biblioteca = (e, ui, sub, ahora) => {
   if (sub === 'records' || sub === 'meses') return misRecords(e, ui, ahora, sub === 'meses');
-  const l = L.filtrarEjercicios(e, ui.busca, ui.grupo);
-  return l.length ? html`${l.map((x) => html`<a href="#/ejercicio/${encodeURIComponent(x.id)}">${crudo(luego(x))}<b>${x.nombre}</b><small>${TIPOS[x.tipo].nombre}</small></a>`)}` : html`<p class="vacio">No hay ninguno con ese nombre.</p>`;
+  const { lista: l, fuera } = L.buscarEnTodos(e, ui.busca, ui.grupo);
+  return l.length ? html`${fuera && DE_OTRO}${l.map((x) => html`<a href="#/ejercicio/${encodeURIComponent(x.id)}">${crudo(luego(x))}<b>${x.nombre}</b><small>${TIPOS[x.tipo].nombre}</small></a>`)}` : html`<p class="vacio">No hay ninguno con ese nombre.</p>`;
 };
 function seriesHechas(tipo, series) {
   let n = 0;
@@ -552,8 +553,8 @@ export function queEntrenas(e, ahora, elegidos, cambiando) {
 }
 export const textoQue = (g, cambiando) => (cambiando ? 'Guardar' : g.length ? `Empezar ${L.nombreDe(g).toLowerCase()}` : 'Empezar sin elegir');
 export function resultados(e, texto, grupo) {
-  const t = texto.trim(), l = L.porCostumbre(e, L.filtrarEjercicios(e, texto, grupo));
-  return html`${l.map((x) => html`<button data-a="escoger" data-id="${x.id}"><span class="mini">${crudo(luego(x))}</span><span class="crece">${x.nombre}<small>${GRUPOS[x.grupo].nombre}, ${TIPOS[x.tipo].nombre.toLowerCase()}</small></span>${IC.mas}</button>`)}${!l.length && html`<p class="nota">No está en la lista.</p>`}<button class="boton" data-a="crear-ejercicio">${t ? `Crear «${t}»` : 'Crear ejercicio propio'}</button>`;
+  const t = texto.trim(), { lista, fuera } = L.buscarEnTodos(e, texto, grupo), l = L.porCostumbre(e, lista);
+  return html`${fuera && DE_OTRO}${l.map((x) => html`<button data-a="escoger" data-id="${x.id}"><span class="mini">${crudo(luego(x))}</span><span class="crece">${x.nombre}<small>${GRUPOS[x.grupo].nombre}, ${TIPOS[x.tipo].nombre.toLowerCase()}</small></span>${IC.mas}</button>`)}${!l.length && html`<p class="nota">No está en la lista.</p>`}<button class="boton" data-a="crear-ejercicio">${t ? `Crear «${t}»` : 'Crear ejercicio propio'}</button>`;
 }
 export const crear = (nombre, grupo) => html`<div><h2>Ejercicio propio</h2><label class="campo">Nombre<input id="c-nombre" type="text" maxlength="50" autocomplete="off" value="${nombre}"></label>
   <label class="campo">Músculo<select id="c-grupo">${Object.entries(GRUPOS).map(([g, x]) => html`<option value="${g}" ${si(g === grupo, 'selected')}>${x.nombre}</option>`)}</select></label>

@@ -1,6 +1,6 @@
 // Guarda la app en el móvil para que abra al instante y sin internet.
 // IMPORTANTE: subir VERSION en cada cambio; si no, el móvil sigue con la versión vieja.
-const VERSION = 'hierro-34';
+const VERSION = 'hierro-35';
 const ARCHIVOS = [
   './',
   './index.html',
