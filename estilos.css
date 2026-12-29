@@ -1,8 +1,8 @@
 :root {
-  /* Paleta Hielo, la eligió Jorge. */
-  --fondo: #151c28; --t1: #1f2938; --t2: #2a3649; --t3: #3a485f;
-  --tinta: #f3f7fc; --suave: #a9b6c8;
-  --brasa: #6db8ff; --brasa2: #a5d4ff; --carbon: #06182b; --tinte: #1f3f62; --baja: #3f638a;
+  /* Rojo claro, lo eligió Jorge (antes paleta Hielo, azul). --brasa conserva el nombre. */
+  --fondo: #1a1416; --t1: #241a1d; --t2: #2f2127; --t3: #41303a;
+  --tinta: #f3f7fc; --suave: #c8adb0;
+  --brasa: #ff8f8f; --brasa2: #ffb3b3; --carbon: #2e0e11; --tinte: #4a2429; --baja: #8a5054;
   --hecho: #6fe0c0; --sobre-hecho: #04271d; --lila: #b8a6ff; --peligro: #ff9d97; --oro: #ffd76a;
   --cond: "sans-serif-condensed", "Roboto Condensed", "Bahnschrift SemiCondensed", "Arial Narrow", sans-serif;
   --r: 16px; --pie: 80px;
@@ -54,7 +54,7 @@ section > .titulo { padding: 0 2px; } section:has(> .titulo + .carril), section:
 .boton { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; padding: 10px 18px; margin-top: 12px; border-radius: 13px; background: var(--t2); font-weight: 700; cursor: pointer; text-align: center; }
 .boton:active { background: var(--t3); }
 .boton.principal { background: var(--brasa); color: var(--carbon); }
-.boton.principal:active { background: #58a5ee; }
+.boton.principal:active { background: #ef7a7a; }
 .boton.peligro, .peligro { color: var(--peligro); }
 .boton.mini-b { width: auto; min-height: 42px; margin: 0; padding: 6px 16px; border-radius: 11px; }
 .boton:focus-within { outline: 2px solid var(--brasa2); outline-offset: 2px; }
@@ -70,7 +70,7 @@ section > .titulo { padding: 0 2px; } section:has(> .titulo + .carril), section:
 .fig { display: block; width: 100%; height: auto; }
 .ce { fill: #a3adbd; stroke: #16171a; } .le { fill: #5b6579; stroke: #16171a; }
 .pant { fill: #323d51; } .pantl { fill: #262f40; } .zap { fill: #f0ede6; } .zapl { fill: #8d8b86; }
-.m1 { fill: var(--brasa); } .m2 { fill: #5d7f9f; } .lin { fill: #8f9aad; }
+.m1 { fill: var(--brasa); } .m2 { fill: #a76f6f; } .lin { fill: #ad8f93; }
 .dis { fill: #485770; stroke: #74839c; } .disb { fill: none; stroke: #74839c; } .eje { fill: #d3d6db; }
 .maq { fill: #485770; } .cab-c { fill: var(--t3); } path.cab { stroke: #a4a8b0; stroke-width: 1.4; fill: none; } .ban { stroke: #c3b1f2; stroke-width: 3; fill: none; stroke-linecap: round; }
 .coj { stroke: #5c6b85; stroke-linecap: round; fill: none; } .cojr { fill: #5c6b85; }
