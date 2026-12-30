@@ -164,11 +164,12 @@ export function filaSerie(e, x, i, j, ui, ultimas, todas) {
     return html`<button class="celda ${s[campo] == null ? 'gris' : ''} ${sel ? 'sel' : ''}" id="c-${i}-${j}-${campo}" data-a="celda" data-i="${i}" data-j="${j}" data-campo="${campo}" aria-label="${rot}, serie ${j + 1}: ${v == null ? 'sin poner' : L.num(v)}">${v == null ? '–' : L.num(v)}</button>`;
   };
   const rec = s.hecha && s.t !== 'e' && L.esRecord(ej.tipo, s, [...todas, ...(todas.length ? x.series.slice(0, j).filter((y) => y.hecha) : [])]);
-  return html`<li class="fila-serie ${s.hecha ? 'hecha' : ''} ${rec ? 'rec' : ''} ${s.t === 'E' ? 'abre' : ''}">
+  const mal = s.hecha && s.fallo;
+  return html`<li class="fila-serie ${s.hecha ? 'hecha' : ''} ${rec ? 'rec' : ''} ${mal ? 'fallada' : ''} ${s.t === 'E' ? 'abre' : ''}">
     <button class="num t${s.t}" data-a="menu-serie" data-i="${i}" data-j="${j}" aria-label="Serie ${j + 1}, ${L.TIPOS_SERIE[s.t]}. ${tramo ? 'Borrar' : 'Cambiar tipo o borrar'}">${tramo ? L.posicionTramo(x.series, j) + 1 : s.t === 'N' ? L.cuentan(hasta) : s.t}</button>
-    <span class="antes ${dif ? 'comparada' : ''}">${rec ? html`<span class="medalla">${IC.trofeo}Récord</span>` : ant ? html`<span>${(L.esLibre(ej.tipo) || L.esAsistida(ej.tipo)) && (!ant.kg || TIPOS[ej.tipo].mide) ? L.textoSerie(ej.tipo, ant) : `${L.num(ant.kg)} × ${ant.reps}`}</span>` : '–'}${dif && html`<b class="${dif.estado}">${dif.corto.length ? dif.corto.map((t) => html`<span>${t}</span>`) : 'Igual'}</b>`}</span>
+    <span class="antes ${dif || mal ? 'comparada' : ''}">${rec ? html`<span class="medalla">${IC.trofeo}Récord</span>` : ant ? html`<span class="${ant.fallo ? 'no-salio' : ''}">${(L.esLibre(ej.tipo) || L.esAsistida(ej.tipo)) && (!ant.kg || TIPOS[ej.tipo].mide) ? L.textoSerie(ej.tipo, ant) : `${L.num(ant.kg)} × ${ant.reps}`}</span>` : mal && !dif ? '' : '–'}${dif && html`<b class="${dif.estado}">${dif.corto.length ? dif.corto.map((t) => html`<span>${t}</span>`) : 'Igual'}</b>`}${mal && !dif && html`<b class="menos">Fallo</b>`}</span>
     ${celda('kg', ej.tipo === 'cardio' ? 'Kilómetros' : L.esAsistida(ej.tipo) ? 'Kilos de ayuda' : 'Peso')}${celda('reps', mayus(L.unidadDe(ej.tipo).varias))}
-    <button class="visto" data-a="visto" data-i="${i}" data-j="${j}" aria-pressed="${String(s.hecha)}" aria-label="Serie ${j + 1} hecha">${IC.hecho}</button></li>`;
+    <div class="salio">${ej.tipo !== 'cardio' && html`<button class="visto no" data-a="fallo" data-i="${i}" data-j="${j}" aria-pressed="${String(!!mal)}" aria-label="Serie ${j + 1} fallada">${IC.quitar}</button>`}<button class="visto" data-a="visto" data-i="${i}" data-j="${j}" aria-pressed="${String(s.hecha && !mal)}" aria-label="Serie ${j + 1} hecha">${IC.hecho}</button></div></li>`;
 }
 
 const botonUni = (ej, accion, i) => L.admiteUni(ej) && html`<button class="lado" data-a="${accion}" data-i="${i}" aria-pressed="${String(!!ej.uni)}">${ej.uni && IC.hecho}Unilateral</button>`;
@@ -364,7 +365,7 @@ export const biblioteca = (e, ui, sub, ahora) => {
 };
 function seriesHechas(tipo, series) {
   let n = 0;
-  return L.agrupar(series).map((s) => { if (s.t !== 'C') n++; return html`<li class="${s.lista.length > 1 ? 'larga' : ''}"><span class="num t${s.t}">${s.t === 'N' ? n : s.t.toUpperCase()}</span>${s.lista.length > 1 ? L.textoSerie(tipo, { kg: s.kg, reps: s.lista.join('-') }) : L.textoSerie(tipo, s)}</li>`; });
+  return L.agrupar(series).map((s) => { if (s.t !== 'C') n++; return html`<li class="${s.lista.length > 1 ? 'larga' : ''}">${s.fallo ? html`<span class="num equis" role="img" aria-label="Serie fallada">${IC.quitar}</span>` : html`<span class="num t${s.t}">${s.t === 'N' ? n : s.t.toUpperCase()}</span>`}${s.lista.length > 1 ? L.textoSerie(tipo, { kg: s.kg, reps: s.lista.join('-') }) : L.textoSerie(tipo, s)}</li>`; });
 }
 export function ejercicio(e, ui, id, ahora = Date.now()) {
   const ej = L.buscarEjercicio(e, id);
@@ -388,7 +389,7 @@ function progresoEj(e, ui, ej, h, ahora) {
   const todas = h.flatMap((x) => x.series), ayuda = L.esAsistida(ej.tipo), mejor = L.mejorSerie(ej.tipo, todas), pes = ayuda ? mejor : L.masPesada(todas);
   const sinPeso = todas.every((s) => !s.kg), ms = L.medidasDe(ej.tipo, sinPeso);
   const m = ms.some(([k]) => k === ui.medida) ? ui.medida : ms[0][0], d = L.linea(e, ej.id, m);
-  if (!mejor) return html`<p class="vacio">Solo hay series de calentamiento.</p>`;
+  if (!mejor) return html`<p class="vacio">Solo hay series de calentamiento o falladas.</p>`;
   return html`${prDelAnio(e, ui, ej, ahora)}${chips('medida', ms, m, 'Qué se mide')}${d.puntos.length > 1 ? grafica(d) : html`<p class="vacio">Con otro entreno más aparecerá la gráfica.</p>`}
     ${m === 'fuerza' && html`<p class="nota">Lo que podrías levantar a una sola repetición, calculado con tus series.</p>`}
     <dl class="cuadros"><div><dt>Mejor serie</dt><dd>${L.textoSerie(ej.tipo, mejor)}</dd></div>${!sinPeso && html`<div><dt>${ej.tipo === 'cardio' ? 'Más distancia' : ayuda ? 'Menos ayuda' : 'Más peso'}</dt><dd>${L.num(pes.kg)} ${L.cargaDe(ej.tipo)}</dd></div>`}${!L.esLibre(ej.tipo) && !ayuda && html`<div><dt>Fuerza estimada</dt><dd>${L.num(L.fuerza(mejor), 1)} kg</dd></div>`}<div><dt>Entrenos</dt><dd>${h.length}</dd></div></dl>`;
@@ -539,6 +540,9 @@ export const lectura = (unidad, q) => html`<b>${L.num(q.v, 1)} ${unidad}</b><spa
 
 /* ---------- Ventanas ---------- */
 export const pregunta = (o) => html`<form method="dialog"><h2>${o.titulo}</h2>${o.texto && html`<p class="nota">${o.texto}</p>`}${o.botones.map((b) => html`<button class="boton ${b.clase}" value="${b.valor}">${b.texto}</button>`)}</form>`;
+// Tras tocar la X: cuántas le salieron antes de fallar. De un toque, sin teclado.
+export const fallo = (tipo, kg, tope) => { const u = L.unidadDe(tipo), paso = TIPOS[tipo].mide === 'segundos' ? 5 : 1; return html`<form method="dialog" class="fallo"><header class="cab"><h2>${kg ? `Fallo con ${L.esLibre(tipo) ? '+' : ''}${L.num(kg)} kg${L.esAsistida(tipo) ? ' de ayuda' : ''}` : 'Serie fallada'}</h2><button class="redondo" type="button" data-a="cerrar" aria-label="Cerrar">${IC.quitar}</button></header>
+  <p class="nota">${paso > 1 ? `¿Cuántos ${u.varias} has aguantado?` : `¿Cuántas ${u.varias} te han salido?`}</p><button class="boton" value="0">${paso > 1 ? 'Ninguno' : 'Ninguna'}</button><div class="cuantas">${Array.from({ length: Math.min(30, Math.ceil(tope / paso)) }, (_, k) => html`<button value="${(k + 1) * paso}">${(k + 1) * paso}</button>`)}</div></form>`; };
 export const opciones = (titulo, l) => html`<div><header class="cab"><h2>${titulo}</h2><button class="redondo" data-a="cerrar" aria-label="Cerrar">${IC.quitar}</button></header><ul class="opciones">${l.map((o) => html`<li><button data-a="opcion" data-v="${o.v}" class="${o.clase || ''}" aria-pressed="${String(!!o.activa)}">${o.icono ? IC[o.icono] : o.letra ? html`<span class="num t${o.letra}">${o.letra}</span>` : ''}<span class="crece">${o.t}${o.sub && html`<small>${o.sub}</small>`}</span>${o.activa && IC.hecho}</button></li>`)}</ul></div>`;
 export const elegir = (e, grupos) => html`<div class="elegir"><header class="cab"><h2>Elige ejercicio</h2><button class="redondo" data-a="cerrar" aria-label="Cerrar">${IC.quitar}</button></header>
   <label class="busca">${IC.lupa}<input id="busca" type="search" placeholder="Buscar" aria-label="Buscar ejercicio" autocomplete="off" data-c="busca"></label>${filtros(grupos, 'filtro')}<div class="resultados" id="resultados">${resultados(e, '', grupos)}</div></div>`;

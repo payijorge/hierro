@@ -225,7 +225,8 @@ function cerrarTecla() {
 }
 function poner(valor, buf = null) {
   const { i, j, campo } = ui.tecla, s = e.activa.ejercicios[i].series[j];
-  s[campo] = valor;
+  // En una serie fallada, borrar las repeticiones es que no le salió ninguna.
+  s[campo] = valor = s.fallo && campo === 'reps' ? valor ?? 0 : valor;
   if (valor == null) s.hecha = false;
   ui.tecla.buf = buf;
   guardar();
@@ -236,13 +237,14 @@ function teclear(v) {
   const { i, j, campo, buf } = ui.tecla, x = e.activa.ejercicios[i], s = x.series[j], sug = sugerida(x, j);
   if (v === 'ok') {
     if (campo === 'kg') { if (s.kg == null && sug.kg != null) s.kg = sug.kg; guardar(); return abrirTecla(i, j, 'reps'); }
+    if (s.fallo && s.kg != null) { s.hecha = true; guardar(); }
     if (s.hecha) return cerrarTecla();
     return marcar(i, j);
   }
   if (v === 'discos') { const kg = s.kg ?? sug.kg; return kg ? abrir(V.discos(kg, e.ajustes.barra)) : avisar('Pon primero el peso'); }
   if (v === 'mas' || v === 'menos') {
     const t = TIPOS[tipoDe(x)], sig = v === 'mas' ? 1 : -1, act = s[campo] ?? sug[campo];
-    if (campo === 'reps') return poner(Math.min(999, Math.max(1, (act || 0) + sig * (t.mide === 'segundos' ? 5 : 1))));
+    if (campo === 'reps') return poner(Math.min(999, Math.max(s.fallo ? 0 : 1, (act || 0) + sig * (t.mide === 'segundos' ? 5 : 1))));
     return poner(act == null ? t.inicio : Math.min(2000, Math.max(0, Math.round((act + sig * t.paso) * 100) / 100)));
   }
   const base = v === 'borrar' ? (buf ?? L.num(s[campo] ?? sug[campo]).replace('.', '')).slice(0, -1) : (buf ?? '') + v;
@@ -250,12 +252,29 @@ function teclear(v) {
   const n = L.leerNumero(base);
   poner(campo === 'reps' && !n ? null : n == null ? null : Math.min(2000, n), base);
 }
+const pedirKilos = (x, i, j) => { abrirTecla(i, j, 'kg'); avisar(L.esAsistida(tipoDe(x)) ? '¿Con cuántos kilos de ayuda?' : '¿Con cuánto peso?'); };
+const desmarcar = (i, s) => { L.desmarcar(s); guardar(); pintarBloque(i); };
 function marcar(i, j) {
-  const a = e.activa, x = a.ejercicios[i], s = x.series[j];
-  if (s.hecha) { s.hecha = false; guardar(); return pintarBloque(i); }
+  const x = e.activa.ejercicios[i], s = x.series[j];
+  if (s.hecha && !s.fallo) return desmarcar(i, s);
+  if (s.fallo) L.desmarcar(s);
   const sug = sugerida(x, j), kg = s.kg ?? sug.kg, reps = s.reps ?? sug.reps;
-  if (kg == null) { abrirTecla(i, j, 'kg'); return avisar(L.esAsistida(tipoDe(x)) ? '¿Con cuántos kilos de ayuda?' : '¿Con cuánto peso?'); }
-  Object.assign(s, { kg, reps, hecha: true });
+  if (kg == null) return pedirKilos(x, i, j);
+  apuntarSerie(i, j, { kg, reps });
+}
+// La X: la intentó y no le salió. Se pregunta siempre cuántas hizo, porque lo escrito puede ser lo que quería hacer.
+async function fallar(i, j) {
+  const x = e.activa.ejercicios[i], s = x.series[j];
+  if (s.hecha && s.fallo) return desmarcar(i, s);
+  const sug = sugerida(x, j), kg = s.kg ?? sug.kg;
+  if (kg == null) return pedirKilos(x, i, j);
+  const r = await esperar(V.fallo(tipoDe(x), kg, Math.max(s.reps ?? 0, sug.reps ?? 0, x.max)));
+  if (!r || e.activa?.ejercicios[i]?.series[j] !== s) return;
+  apuntarSerie(i, j, { kg, reps: +r, fallo: true });
+}
+function apuntarSerie(i, j, datos) {
+  const a = e.activa, x = a.ejercicios[i], s = x.series[j];
+  Object.assign(s, datos, { hecha: true });
   a.ultima = Date.now();
   navigator.vibrate?.(30);
   const tipo = tipoDe(x), antes = L.historial(e, x.ej, a.inicio).flatMap((h) => h.series);
@@ -272,6 +291,7 @@ function marcar(i, j) {
   // Lo pidió él: enterarse al momento de si va mejor o peor, sin tener que ir a compararlo.
   const dif = !a.editaDe && L.compararSerie(s, V.anteriorDe(x, j, V.ultimasDe(e, x)), tipo);
   if (record) avisar(`Récord: ${L.textoSerie(tipo, s)}${dif && dif.estado === 'mas' ? `. ${dif.frase}` : ''}`, 3600, 'oro');
+  else if (s.fallo) avisar(dif ? `Fallo apuntado. ${dif.frase}` : 'Fallo apuntado', 3000);
   else if (dif && !L.esTramo(s)) avisar(dif.frase, 3000, dif.estado);
   if (x.series.every((y) => y.hecha)) { const k = a.ejercicios.findIndex((y, n) => n > i && y.series.some((z) => !z.hecha)); if (k >= 0) setTimeout(() => aLaVista($('mejora-' + i) ?? $('ej-' + k)), 350); else if (a.grupos && !quedan) setTimeout(() => aLaVista($('anadir-ej'), 'center'), 350); }
 }
@@ -279,7 +299,7 @@ function marcar(i, j) {
 function escaleraHecha(i) {
   const x = e.activa.ejercicios[i], j = x.series.findIndex((s) => L.esTramo(s) && !s.hecha);
   if (j < 0) return;
-  if ((x.series[j].kg ?? sugerida(x, j).kg) == null) { abrirTecla(i, j, 'kg'); return avisar(L.esAsistida(tipoDe(x)) ? '¿Con cuántos kilos de ayuda?' : '¿Con cuánto peso?'); }
+  if ((x.series[j].kg ?? sugerida(x, j).kg) == null) return pedirKilos(x, i, j);
   let k = j;
   while (x.series[k + 1]?.t === 'e' && !x.series[k + 1].hecha) {
     const s = x.series[k], sug = sugerida(x, k);
@@ -426,6 +446,7 @@ const acciones = {
   tecla: (d) => teclear(d.v),
   'cerrar-teclado': cerrarTecla,
   visto: (d) => marcar(+d.i, +d.j),
+  fallo: (d) => fallar(+d.i, +d.j),
   'menu-serie': async (d) => {
     const x = e.activa.ejercicios[+d.i], s = x.series[+d.j];
     const tramo = L.esTramo(s), v = await esperar(V.opciones(tramo ? `Tramo ${L.posicionTramo(x.series, +d.j) + 1} de la escalera` : `Serie ${+d.j + 1}`, tramo ? [{ v: 'borrar', t: 'Borrar tramo', icono: 'quitar', clase: 'peligro' }] : [

@@ -119,6 +119,9 @@ export function tacharDeCola(estado, rutinaId) {
 /* ---------- Series. t: N normal, C calentamiento, D descendente, F al fallo ---------- */
 export const TIPOS_SERIE = { N: 'Normal', C: 'Calentamiento', D: 'Descendente', F: 'Al fallo', E: 'Inicio de escalera', e: 'Tramo de escalera' };
 export const efectivas = (series) => series.filter((s) => s.t !== 'C');
+// Serie fallada (fallo: true): la intentó y no le salieron todas. Las que sí le salieron cuentan; con 0 no es marca ni récord de nada.
+const conMarca = (series) => efectivas(series).filter((s) => s.reps > 0);
+export function desmarcar(s) { s.hecha = false; if (s.fallo && !s.reps) s.reps = null; delete s.fallo; }
 // Escalera: tramos seguidos casi sin descanso (3, 4, 5, 6 y 7). "E" abre y "e" sigue. Toda la escalera cuenta como una serie.
 export const esTramo = (s) => s?.t === 'E' || s?.t === 'e';
 export const cuentan = (series) => series.filter((s, i) => s.t !== 'C' && !(s.t === 'e' && esTramo(series[i - 1]))).length;
@@ -150,7 +153,7 @@ export function agrupar(series) {
   const l = [];
   for (const s of series) {
     const u = l.at(-1);
-    if (s.t === 'e' && u && esTramo(u) && u.kg === s.kg) u.lista.push(s.reps); else l.push({ ...s, lista: [s.reps] });
+    if (s.t === 'e' && u && esTramo(u) && u.kg === s.kg) { u.lista.push(s.reps); if (s.fallo) u.fallo = true; } else l.push({ ...s, lista: [s.reps] });
   }
   return l;
 }
@@ -169,12 +172,12 @@ export function historial(estado, ejId, antesDe = Infinity) {
 }
 // En cardio mandan los km y, con los mismos, tardar menos; sin km, cuentan los minutos.
 export const puntos = (tipo, s) => (esAsistida(tipo) ? (s.kg ? 1e6 - s.kg * 1000 : 0) + s.reps : tipo === 'cardio' ? (s.kg ? s.kg * 1e6 - s.reps : s.reps) : esLibre(tipo) ? s.kg * 1000 + s.reps : fuerza(s));
-export const mejorSerie = (tipo, series) => efectivas(series).reduce((m, s) => (!m || puntos(tipo, s) > puntos(tipo, m) ? s : m), null);
-export const masPesada = (series) => efectivas(series).reduce((m, s) => (!m || s.kg > m.kg || (s.kg === m.kg && s.reps > m.reps) ? s : m), null);
+export const mejorSerie = (tipo, series) => conMarca(series).reduce((m, s) => (!m || puntos(tipo, s) > puntos(tipo, m) ? s : m), null);
+export const masPesada = (series) => conMarca(series).reduce((m, s) => (!m || s.kg > m.kg || (s.kg === m.kg && s.reps > m.reps) ? s : m), null);
 // Es récord mover más peso que nunca, o mejorar la fuerza estimada. El calentamiento no cuenta.
 export function esRecord(tipo, serie, anteriores) {
-  const antes = efectivas(anteriores);
-  if (!antes.length || serie.t === 'C') return false;
+  const antes = conMarca(anteriores);
+  if (!antes.length || serie.t === 'C' || !serie.reps) return false;
   return (!esAsistida(tipo) && serie.kg > masPesada(antes).kg) || puntos(tipo, serie) > puntos(tipo, mejorSerie(tipo, antes)) + 1e-9;
 }
 // Su récord en un ejercicio y el día que lo hizo. peso: la serie más pesada, solo si es otra. Si lo ha igualado después, vale la primera vez.
@@ -210,7 +213,7 @@ const cuantas = (n, una, varias) => `${num(Math.abs(n))} ${Math.abs(n) === 1 ? u
 // En cardio, más km es mejor; con los mismos km, menos minutos; sin km, más minutos.
 const estadoCardio = (dk, dr, km) => { const n = dk || (km ? -dr : dr); return n > 0 ? 'mas' : n < 0 ? 'menos' : 'igual'; };
 export function compararSerie(hoy, antes, tipo) {
-  if (!antes || hoy?.kg == null || hoy.reps == null) return null;
+  if (!antes || hoy?.kg == null || !hoy.reps || (!antes.reps && hoy.kg < antes.kg)) return null;
   const dk = Math.round((hoy.kg - antes.kg) * 100) / 100, dr = hoy.reps - antes.reps;
   const u = unidadDe(tipo), c = cargaDe(tipo);
   const kg = dk && `${num(Math.abs(dk))} ${c}`, reps = dr && cuantas(dr, u.una, u.varias), va = (n) => (n > 0 ? 'más' : 'menos');
@@ -229,9 +232,11 @@ export function compararSerie(hoy, antes, tipo) {
     frase: `${estado === 'igual' ? 'Igual' : !dk || !dr ? `${kg || reps} ${va(dk || dr)}` : estado === 'mixto' ? `${kg} ${va(dk)} y ${reps} ${va(dr)}` : `${kg} y ${reps} ${va(dk)}`} que la última vez`,
   };
 }
+// Una serie intentada y fallada a 0 no es ni una de más ni una de menos.
+const masOmenos = (validas, todas) => (validas * todas <= 0 ? 0 : Math.sign(validas) * Math.min(Math.abs(validas), Math.abs(todas)));
 // Todo el ejercicio: cuenta la mejor serie y lo movido en total. El calentamiento, no.
 export function compararEjercicio(tipo, hoy, antes) {
-  const a = efectivas(antes ?? []), h = efectivas(hoy).filter((s) => s.kg != null && s.reps != null);
+  const a = conMarca(antes ?? []), h = conMarca(hoy).filter((s) => s.kg != null);
   if (!a.length || !h.length) return null;
   const ayuda = esAsistida(tipo);
   if (ayuda && a.some((s) => s.kg) !== h.some((s) => s.kg)) return null;
@@ -241,7 +246,7 @@ export function compararEjercicio(tipo, hoy, antes) {
     const km = (l) => suma(l, (s) => s.kg), dk = dif(km), dm = dif((l) => suma(l, reps)), estado = estadoCardio(dk, dm, km(h));
     return { estado, titulo: { mas: 'Mejor que la última vez', menos: 'Menos que la última vez', igual: 'Igual que la última vez' }[estado], cambios: [dk && `${signo(dk)} km`, dm && `${signo(dm)} min`].filter(Boolean), antes: mejorSerie(tipo, a), hoy: mejorSerie(tipo, h) };
   }
-  const dk = dif(tope), dr = dif((l) => suma(l, reps)), ds = dif(cuentan), dt = dif((l) => suma(l, total)), dp = dif((l) => puntos(tipo, mejorSerie(tipo, l)));
+  const dk = dif(tope), dr = dif((l) => suma(l, reps)), ds = masOmenos(dif(cuentan), cuentan(hoy) - cuentan(antes)), dt = dif((l) => suma(l, total)), dp = dif((l) => puntos(tipo, mejorSerie(tipo, l)));
   const estado = !dk && !dr && !ds && !dt && !dp ? 'igual' : dp >= 0 && dt >= 0 ? 'mas' : dp <= 0 && dt <= 0 ? 'menos' : 'mixto';
   const titulo = estado === 'mixto' && ayuda && dk && dr ? `${dk > 0 ? 'Más' : 'Menos'} ayuda y ${dr > 0 ? 'más' : 'menos'} ${u.varias}` : estado === 'mixto' ? (dk > 0 && dr < 0 ? `Más peso y menos ${u.varias}` : dk < 0 && dr > 0 ? `Menos peso y más ${u.varias}` : 'Parecido a la última vez')
     : { mas: 'Mejor que la última vez', menos: 'Menos que la última vez', igual: 'Igual que la última vez' }[estado];
@@ -250,12 +255,13 @@ export function compararEjercicio(tipo, hoy, antes) {
 
 // Doble progresión: si la última vez se llegó al máximo en todas, toca subir el peso.
 export function propuesta(tipo, objetivo, ultimas) {
-  const u = efectivas(ultimas || []);
+  // De una fallada sin ninguna repetición, lo siguiente es sacar una.
+  const u = efectivas(ultimas || []).map((s) => ({ ...s, reps: s.reps || 1 }));
   if (objetivo.esc) return { modo: 'escalera', series: u.map((s) => ({ kg: s.kg, reps: s.reps })) };
   if (!u.length) return { modo: 'primera', series: [] };
   if (tipo === 'cardio') return { modo: 'cardio', series: u.map((s) => ({ kg: s.kg, reps: s.reps })) };
   if (esAsistida(tipo) && u.every((s) => !s.kg)) return { modo: 'primera', series: u.map((s) => ({ kg: null, reps: s.reps })) };
-  const completas = u.length >= objetivo.series && u.every((s) => s.reps >= objetivo.max);
+  const completas = u.length >= objetivo.series && u.every((s) => s.reps >= objetivo.max && !s.fallo);
   const sinLastre = esLibre(tipo) && u.every((s) => !s.kg);
   if (esAsistida(tipo)) {
     const paso = TIPOS[tipo].paso, puede = u.some((s) => s.kg > paso);
@@ -275,7 +281,7 @@ export function sugerencia(tipo, x, i, ultimas) {
   }
   const p = propuesta(tipo, { ...x, series: x.objetivo }, ultimas).series;
   const de = (n) => p[Math.min(n, p.length - 1)];
-  const previa = [...antes].reverse().find((s) => s.kg != null || s.hecha);
+  const previa = [...antes].reverse().find((s) => (s.kg != null || s.hecha) && !(s.fallo && !s.reps));
   if (previa) {
     const base = p.length ? de(antes.indexOf(previa)) : null;
     if (!base || previa.kg !== base.kg) return { kg: previa.kg, reps: previa.reps ?? x.min };
@@ -338,7 +344,7 @@ export const hechasDe = (a) => a.ejercicios.reduce((t, x) => t + x.series.filter
 
 export function cerrarActiva(estado, ahora) {
   const a = estado.activa;
-  const ejercicios = a.ejercicios.map(({ ej, objetivo, min, max, desc, esc, series }) => ({ ej, objetivo, min, max, desc, ...(esc && { esc }), series: series.filter((s) => s.hecha).map(({ t, kg, reps }) => ({ t, kg, reps })) })).filter((e) => e.series.length);
+  const ejercicios = a.ejercicios.map(({ ej, objetivo, min, max, desc, esc, series }) => ({ ej, objetivo, min, max, desc, ...(esc && { esc }), series: series.filter((s) => s.hecha).map(({ t, kg, reps, fallo }) => ({ t, kg, reps, ...(fallo && { fallo }) })) })).filter((e) => e.series.length);
   const fin = a.editaDe ? a.fin : (a.ultima && ahora - a.ultima > HORA / 2 ? a.ultima : ahora);
   // Si no dijo qué entrenaba, el nombre sale de lo que ha hecho.
   const hechos = new Set(ejercicios.map((x) => buscarEjercicio(estado, x.ej).grupo));
@@ -467,7 +473,7 @@ export function medidasDe(tipo, sinPeso) {
 export function linea(estado, ejId, medida) {
   const { tipo } = buscarEjercicio(estado, ejId);
   const ayuda = esAsistida(tipo) && medida === 'peso';
-  const h = historial(estado, ejId).map((x) => ({ ...x, series: efectivas(x.series).filter((s) => !ayuda || s.kg) })).filter((x) => x.series.length);
+  const h = historial(estado, ejId).map((x) => ({ ...x, series: conMarca(x.series).filter((s) => !ayuda || s.kg) })).filter((x) => x.series.length);
   const max = (l, f) => Math.max(...l.map(f));
   const f = {
     peso: (s) => (ayuda ? mejorSerie(tipo, s).kg : max(s, (x) => x.kg)), fuerza: (s) => max(s, fuerza),
@@ -570,8 +576,8 @@ const arr = (x) => (Array.isArray(x) ? x : []);
 const fecha = (x) => (Number.isFinite(x) && x > 0 ? x : null);
 const tipoSerie = (t) => (Object.hasOwn(TIPOS_SERIE, t) ? t : 'N');
 
-const limpiarSerie = (s) => (s && Number.isFinite(s.kg) && s.kg >= 0 && Number.isFinite(s.reps) && s.reps > 0
-  ? { t: tipoSerie(s.t), kg: Math.min(2000, s.kg), reps: entero(s.reps, 1, 999, 1) } : null);
+const limpiarSerie = (s) => (s && Number.isFinite(s.kg) && s.kg >= 0 && Number.isFinite(s.reps) && (s.reps > 0 || (s.fallo === true && s.reps === 0))
+  ? { t: tipoSerie(s.t), kg: Math.min(2000, s.kg), reps: entero(s.reps, s.reps ? 1 : 0, 999, 1), ...(s.fallo === true && { fallo: true }) } : null);
 function base(e, series) {
   if (!e || !texto(e.ej)) return null;
   const min = entero(e.min, 1, 600, 8), esc = e.esc && Number.isFinite(e.esc.de) && Number.isFinite(e.esc.a) ? { de: entero(e.esc.de, 1, 100), a: entero(e.esc.a, 1, 100), desc: entero(e.esc.desc, 0, 600, 15) } : null;
@@ -594,7 +600,7 @@ function limpiarActiva(a) {
     const filas = e?.hechas
       ? [...arr(e.hechas).map(limpiarSerie).filter(Boolean).map((s) => ({ ...s, hecha: true })), ...Array.from({ length: Math.max(0, entero(e.series, 0, 20, 0) - e.hechas.length) }, () => filaVacia())]
       : arr(e?.series).filter(Boolean).map((s) => {
-        const f = { t: tipoSerie(s.t), kg: numero(s.kg, 0), reps: numero(s.reps, 1), hecha: s.hecha === true };
+        const f = { t: tipoSerie(s.t), kg: numero(s.kg, 0), reps: numero(s.reps, s.fallo === true ? 0 : 1), hecha: s.hecha === true, ...(s.fallo === true && { fallo: true }) };
         return { ...f, hecha: f.hecha && f.kg != null && f.reps != null };
       });
     return base(e, { objetivo: entero(e?.objetivo ?? (e?.hechas ? e.series : undefined), 1, 20, 3), series: filas });
