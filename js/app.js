@@ -129,6 +129,7 @@ const esperar = (contenido, leer = (v) => v) => new Promise((ok) => {
   const dejar = new AbortController(), fin = (v) => { dejar.abort(); ok(leer(v)); };
   // Se recoge al pulsar: el evento close llega tarde y se podría perder lo escrito.
   dialogo.addEventListener('submit', (ev) => { ev.preventDefault(); const v = ev.submitter?.value ?? ''; dialogo.close(v); fin(v); }, { signal: dejar.signal });
+  dialogo.addEventListener('elegida', (ev) => fin(ev.detail), { signal: dejar.signal });
   // Si ya hay otra ventana abierta, ese aviso era de la anterior.
   dialogo.addEventListener('close', () => { if (!dialogo.open) fin(dialogo.returnValue); }, { signal: dejar.signal });
 });
@@ -272,15 +273,25 @@ async function fallar(i, j) {
   if (!r || e.activa?.ejercicios[i]?.series[j] !== s) return;
   apuntarSerie(i, j, { kg, reps: +r, fallo: true });
 }
+// Añade una bajada. Si la serie ya está hecha, se abre el teclado para apuntarla; si no, se queda preparada.
+function bajarPeso(i, j) {
+  const x = e.activa.ejercicios[i];
+  if (x.series.length >= 60) return;
+  const k = L.ponerBajada(x, j);
+  ui.tecla = null;
+  guardar();
+  pintarTeclado();
+  if (x.series[k - 1].hecha) abrirTecla(i, k, 'kg'); else pintarBloque(i);
+}
 function apuntarSerie(i, j, datos) {
   const a = e.activa, x = a.ejercicios[i], s = x.series[j];
   Object.assign(s, datos, { hecha: true });
   a.ultima = Date.now();
   navigator.vibrate?.(30);
   const tipo = tipoDe(x), antes = L.historial(e, x.ej, a.inicio).flatMap((h) => h.series);
-  const record = antes.length && s.t !== 'e' && L.esRecord(tipo, s, [...antes, ...x.series.filter((y, k) => k < j && y.hecha)]);
+  const record = antes.length && s.t !== 'e' && !L.esBajada(s) && L.esRecord(tipo, s, [...antes, ...x.series.filter((y, k) => k < j && y.hecha)]);
   const quedan = a.ejercicios.some((y) => y.series.some((z) => !z.hecha));
-  const sig = x.series[j + 1], seg = x.esc && sig?.t === 'e' && !sig.hecha ? x.esc.desc : s.t === 'C' ? Math.min(45, x.desc) : x.desc;
+  const sig = x.series[j + 1], seg = L.esBajada(sig) && !sig.hecha ? 0 : x.esc && sig?.t === 'e' && !sig.hecha ? x.esc.desc : s.t === 'C' ? Math.min(45, x.desc) : x.desc;
   if (e.ajustes.auto && !a.editaDe && seg && quedan) { a.descanso = { fin: Date.now() + seg * 1000, total: seg * 1000 }; $('descanso').hidden = true; }
   if (!quedan && e.ajustes.auto) a.descanso = null;
   guardar();
@@ -292,7 +303,7 @@ function apuntarSerie(i, j, datos) {
   const dif = !a.editaDe && L.compararSerie(s, V.anteriorDe(x, j, V.ultimasDe(e, x)), tipo);
   if (record) avisar(`Récord: ${L.textoSerie(tipo, s)}${dif && dif.estado === 'mas' ? `. ${dif.frase}` : ''}`, 3600, 'oro');
   else if (s.fallo) avisar(dif ? `Fallo apuntado. ${dif.frase}` : 'Fallo apuntado', 3000);
-  else if (dif && !L.esTramo(s)) avisar(dif.frase, 3000, dif.estado);
+  else if (dif && !L.esTramo(s) && !L.esBajada(s)) avisar(dif.frase, 3000, dif.estado);
   if (x.series.every((y) => y.hecha)) { const k = a.ejercicios.findIndex((y, n) => n > i && y.series.some((z) => !z.hecha)); if (k >= 0) setTimeout(() => aLaVista($('mejora-' + i) ?? $('ej-' + k)), 350); else if (a.grupos && !quedan) setTimeout(() => aLaVista($('anadir-ej'), 'center'), 350); }
 }
 // Marca de golpe la escalera que toca, para no andar con el móvil entre tramo y tramo.
@@ -449,12 +460,16 @@ const acciones = {
   fallo: (d) => fallar(+d.i, +d.j),
   'menu-serie': async (d) => {
     const x = e.activa.ejercicios[+d.i], s = x.series[+d.j];
-    const tramo = L.esTramo(s), v = await esperar(V.opciones(tramo ? `Tramo ${L.posicionTramo(x.series, +d.j) + 1} de la escalera` : `Serie ${+d.j + 1}`, tramo ? [{ v: 'borrar', t: 'Borrar tramo', icono: 'quitar', clase: 'peligro' }] : [
+    const tramo = L.esTramo(s), baja = L.esBajada(s), sigue = +d.j > 0 && x.series[+d.j - 1].t !== 'C' && !L.esBajada(x.series[+d.j + 1]), tipo = tipoDe(x);
+    const v = baja ? await esperar(V.opciones('Bajada del dropset', [{ v: 'baja', t: 'Bajar otra vez', sub: 'Menos peso, sin descansar', icono: 'abajo' }, { v: 'N', t: 'Es una serie aparte', letra: 'N' }, { v: 'borrar', t: 'Borrar bajada', icono: 'quitar', clase: 'peligro' }])) : await esperar(V.opciones(tramo ? `Tramo ${L.posicionTramo(x.series, +d.j) + 1} de la escalera` : `Serie ${+d.j + 1}`, tramo ? [{ v: 'borrar', t: 'Borrar tramo', icono: 'quitar', clase: 'peligro' }] : [
       { v: 'N', t: 'Normal', letra: 'N', activa: s.t === 'N' }, { v: 'C', t: 'Calentamiento', sub: 'No cuenta para récords ni volumen de trabajo', letra: 'C', activa: s.t === 'C' },
-      { v: 'D', t: 'Descendente', sub: 'Bajas el peso y sigues sin descansar', letra: 'D', activa: s.t === 'D' }, { v: 'F', t: 'Al fallo', sub: 'Hasta no poder hacer otra', letra: 'F', activa: s.t === 'F' },
+      ...(s.t === 'C' || TIPOS[tipo].mide || x.esc ? [] : [{ v: 'baja', t: 'Dropset', sub: 'Bajas el peso y sigues sin descansar', icono: 'abajo' }, ...(sigue ? [{ v: 'd', t: 'Es una bajada de la serie de arriba', sub: 'Las junta en un solo dropset', icono: 'arriba' }] : [])]),
+      { v: 'F', t: 'Al fallo', sub: 'Hasta no poder hacer otra', letra: 'F', activa: s.t === 'F' },
       { v: 'borrar', t: 'Borrar serie', icono: 'quitar', clase: 'peligro' }]));
     if (!v) return;
-    if (v === 'borrar') { x.series.splice(+d.j, 1); if (s.t === 'E' && x.series[+d.j]?.t === 'e') x.series[+d.j].t = 'E'; } else s.t = v;
+    if (v === 'baja') return bajarPeso(+d.i, +d.j);
+    if (v === 'borrar') { x.series.splice(+d.j, 1); if (s.t === 'E' && x.series[+d.j]?.t === 'e') x.series[+d.j].t = 'E'; if (!baja && L.esBajada(x.series[+d.j])) x.series[+d.j].t = 'N'; } else s.t = v;
+    L.enderezar(x.series);
     ui.tecla = null;
     cambio();
   },
@@ -503,6 +518,17 @@ const acciones = {
   'mas-descanso': (d) => { const t = e.activa.descanso; if (!t) return; t.fin += +d.s * 1000; t.total = Math.max(t.total, t.fin - Date.now()); guardar(); latir(); },
   saltar: () => { e.activa.descanso = null; guardar(); latir(); },
   'otra-serie': (d) => { const x = e.activa.ejercicios[+d.i]; if (x.series.length < 60) L.anadirSerie(x); guardar(); pintarBloque(+d.i); },
+  // Dropset: la bajada va detrás de su serie. Solo pregunta en cuál si puede ser en dos.
+  dropset: async (d) => {
+    const i = +d.i, x = e.activa.ejercicios[i], { sitios } = L.paraBajar(x), num = (j) => L.cuentan(x.series.slice(0, j + 1));
+    let j = sitios[0];
+    if (sitios.length > 1) {
+      const v = await esperar(V.opciones('¿En qué serie es el dropset?', sitios.map((k) => ({ v: k, t: `Serie ${num(k)}`, sub: x.series[k].hecha ? `La que acabas de hacer: ${L.textoSerie(tipoDe(x), x.series[k])}` : 'La que toca ahora' }))));
+      if (v === '' || !e.activa) return;
+      j = +v;
+    }
+    bajarPeso(i, j);
+  },
   'anadir-activa': anadirHoy,
   terminar, descartar,
   'guardar-cambios': () => { const r = e.rutinas.find((x) => x.id === ui.cambios.id); if (r) r.ejercicios = ui.cambios.ejercicios; ui.cambios = null; cambio(); avisar('Rutina actualizada'); },
@@ -596,7 +622,7 @@ const acciones = {
   },
 
   cerrar: () => dialogo.close(),
-  opcion: (d) => dialogo.close(d.v),
+  opcion: (d) => { dialogo.close(d.v); dialogo.dispatchEvent(new CustomEvent('elegida', { detail: d.v })); },
   filtro: (d, b) => { filtro = filtro.includes(d.v) ? filtro.filter((g) => g !== d.v) : [...filtro, d.v]; b.setAttribute('aria-pressed', filtro.includes(d.v)); refrescarLista(); },
   escoger: (d) => { dialogo.close(); alEscoger(d.id); },
   'crear-ejercicio': () => abrir(V.crear($('busca').value.trim(), filtro[0])),

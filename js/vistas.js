@@ -79,7 +79,7 @@ export function inicio(e, ui, ahora) {
       <div class="heroe-cuerpo">${mapa(L.seriesPorMusculo(e, a.ejercicios))}</div>
       <p class="sobre">Lo tienes a medias</p>
       <h1>${a.nombre}</h1>
-      <ul class="datos"><li><b>${a.ejercicios.length}</b> ${ejs(a)}</li><li><b>${L.hechasDe(a)}</b> ${L.hechasDe(a) === 1 ? 'serie hecha' : 'series hechas'}</li></ul>
+      <ul class="datos"><li><b>${a.ejercicios.length}</b> ${ejs(a)}</li><li><b>${L.seriesDe(a)}</b> ${L.seriesDe(a) === 1 ? 'serie hecha' : 'series hechas'}</li></ul>
       <div class="tira">${a.ejercicios.map((x) => mini(L.buscarEjercicio(e, x.ej)))}</div>
       <a class="boton principal" href="#/entreno">Seguir entreno</a>
     </section>`}
@@ -105,7 +105,7 @@ export function inicio(e, ui, ahora) {
 }
 const racha = L.racha;
 
-export const miniEntreno = (e, ahora) => html`<a href="#/entreno"><span class="late"></span><span class="crece"><b>${e.activa.nombre}</b><small id="reloj-mini">${e.activa.editaDe ? 'Corrigiendo' : L.crono(ahora - e.activa.inicio)}</small></span><span class="dato">${plural(L.hechasDe(e.activa), 'serie', 'series')}</span>${IC.arriba}</a>`;
+export const miniEntreno = (e, ahora) => html`<a href="#/entreno"><span class="late"></span><span class="crece"><b>${e.activa.nombre}</b><small id="reloj-mini">${e.activa.editaDe ? 'Corrigiendo' : L.crono(ahora - e.activa.inicio)}</small></span><span class="dato">${plural(L.seriesDe(e.activa), 'serie', 'series')}</span>${IC.arriba}</a>`;
 
 function tarjetaSesion(e, s, ahora) {
   const r = L.resumen(e, s);
@@ -150,26 +150,26 @@ const PISTA_TIEMPO = {
 const ultimaVez = (e, x) => L.historial(e, x.ej, e.activa.inicio).filter((h) => h.series.some(L.esTramo) === !!x.esc).at(-1);
 export const ultimasDe = (e, x) => ultimaVez(e, x)?.series ?? [];
 // La serie de la última vez que toca comparar: primera con primera, segunda con segunda.
-export const anteriorDe = (x, j, ultimas) => (x.series[j].t === 'C' ? null : L.efectivas(ultimas)[L.efectivas(x.series.slice(0, j + 1)).length - 1]);
+export const anteriorDe = (x, j, ultimas) => (x.series[j].t === 'C' ? null : L.pareja(x.series, j, ultimas));
 const textoEsc = (c) => `de ${c.de} a ${c.a}`;
 
 export function filaSerie(e, x, i, j, ui, ultimas, todas) {
   const ej = L.buscarEjercicio(e, x.ej), s = x.series[j];
   const sug = L.sugerencia(ej.tipo, x, j, ultimas);
-  const hasta = x.series.slice(0, j + 1), tramo = L.esTramo(s);
+  const hasta = x.series.slice(0, j + 1), tramo = L.esTramo(s), baja = L.esBajada(s);
   const ant = anteriorDe(x, j, ultimas), dif = s.hecha && L.compararSerie(s, ant, ej.tipo);
   const celda = (campo, rot) => {
     const sel = ui.tecla && ui.tecla.i === i && ui.tecla.j === j && ui.tecla.campo === campo;
     const v = s[campo] ?? sug[campo];
     return html`<button class="celda ${s[campo] == null ? 'gris' : ''} ${sel ? 'sel' : ''}" id="c-${i}-${j}-${campo}" data-a="celda" data-i="${i}" data-j="${j}" data-campo="${campo}" aria-label="${rot}, serie ${j + 1}: ${v == null ? 'sin poner' : L.num(v)}">${v == null ? '–' : L.num(v)}</button>`;
   };
-  const rec = s.hecha && s.t !== 'e' && L.esRecord(ej.tipo, s, [...todas, ...(todas.length ? x.series.slice(0, j).filter((y) => y.hecha) : [])]);
+  const rec = s.hecha && s.t !== 'e' && !baja && L.esRecord(ej.tipo, s, [...todas, ...(todas.length ? x.series.slice(0, j).filter((y) => y.hecha) : [])]);
   const mal = s.hecha && s.fallo;
-  return html`<li class="fila-serie ${s.hecha ? 'hecha' : ''} ${rec ? 'rec' : ''} ${mal ? 'fallada' : ''} ${s.t === 'E' ? 'abre' : ''}">
-    <button class="num t${s.t}" data-a="menu-serie" data-i="${i}" data-j="${j}" aria-label="Serie ${j + 1}, ${L.TIPOS_SERIE[s.t]}. ${tramo ? 'Borrar' : 'Cambiar tipo o borrar'}">${tramo ? L.posicionTramo(x.series, j) + 1 : s.t === 'N' ? L.cuentan(hasta) : s.t}</button>
+  return html`<li class="fila-serie ${s.hecha ? 'hecha' : ''} ${rec ? 'rec' : ''} ${mal ? 'fallada' : ''} ${s.t === 'E' ? 'abre' : ''} ${baja ? 'bajada' : ''}">
+    <button class="num t${s.t}" data-a="menu-serie" data-i="${i}" data-j="${j}" aria-label="Serie ${j + 1}, ${L.TIPOS_SERIE[s.t]}. ${tramo ? 'Borrar' : 'Cambiar tipo o borrar'}">${baja ? IC.abajo : tramo ? L.posicionTramo(x.series, j) + 1 : s.t === 'N' ? L.cuentan(hasta) : s.t}</button>
     <span class="antes ${dif || mal ? 'comparada' : ''}">${rec ? html`<span class="medalla">${IC.trofeo}Récord</span>` : ant ? html`<span class="${ant.fallo ? 'no-salio' : ''}">${(L.esLibre(ej.tipo) || L.esAsistida(ej.tipo)) && (!ant.kg || TIPOS[ej.tipo].mide) ? L.textoSerie(ej.tipo, ant) : `${L.num(ant.kg)} × ${ant.reps}`}</span>` : mal && !dif ? '' : '–'}${dif && html`<b class="${dif.estado}">${dif.corto.length ? dif.corto.map((t) => html`<span>${t}</span>`) : 'Igual'}</b>`}${mal && !dif && html`<b class="menos">Fallo</b>`}</span>
     ${celda('kg', ej.tipo === 'cardio' ? 'Kilómetros' : L.esAsistida(ej.tipo) ? 'Kilos de ayuda' : 'Peso')}${celda('reps', mayus(L.unidadDe(ej.tipo).varias))}
-    <div class="salio">${ej.tipo !== 'cardio' && html`<button class="visto no" data-a="fallo" data-i="${i}" data-j="${j}" aria-pressed="${String(!!mal)}" aria-label="Serie ${j + 1} fallada">${IC.quitar}</button>`}<button class="visto" data-a="visto" data-i="${i}" data-j="${j}" aria-pressed="${String(s.hecha && !mal)}" aria-label="Serie ${j + 1} hecha">${IC.hecho}</button></div></li>`;
+    <div class="salio">${ej.tipo !== 'cardio' && !baja && html`<button class="visto no" data-a="fallo" data-i="${i}" data-j="${j}" aria-pressed="${String(!!mal)}" aria-label="Serie ${j + 1} fallada">${IC.quitar}</button>`}<button class="visto" data-a="visto" data-i="${i}" data-j="${j}" aria-pressed="${String(s.hecha && !mal)}" aria-label="Serie ${j + 1} hecha">${IC.hecho}</button></div></li>`;
 }
 
 const botonUni = (ej, accion, i) => L.admiteUni(ej) && html`<button class="lado" data-a="${accion}" data-i="${i}" aria-pressed="${String(!!ej.uni)}">${ej.uni && IC.hecho}Unilateral</button>`;
@@ -190,7 +190,7 @@ function bloque(e, x, i, ui) {
     <div class="fila-serie rotulos" aria-hidden="true"><span>Serie</span><span>Anterior</span><span>${ej.tipo === 'cardio' ? 'km' : L.esAsistida(ej.tipo) ? 'Ayuda' : L.esLibre(ej.tipo) ? '+ kg' : 'kg'}</span><span>${L.unidadDe(ej.tipo).columna}</span><span></span></div>
     <ol>${x.series.map((s, j) => filaSerie(e, x, i, j, ui, ultimas, todas))}</ol>
     ${x.esc && x.series.some((s) => L.esTramo(s) && !s.hecha) && html`<button class="boton" data-a="escalera-hecha" data-i="${i}">${IC.hecho}Escalera entera hecha</button>`}
-    <button class="anadir" data-a="otra-serie" data-i="${i}">${IC.mas}${x.esc ? 'Añadir otra escalera' : 'Añadir serie'}</button>${listo && mejora(e, x, ej, i)}</section>`;
+    <div class="pie-ej"><button class="anadir" data-a="otra-serie" data-i="${i}">${IC.mas}${x.esc ? 'Añadir otra escalera' : 'Añadir serie'}</button>${!x.esc && !TIPOS[ej.tipo].mide && !L.esLibre(ej.tipo) && x.series.some((s) => s.t !== 'C') && html`<button class="anadir" data-a="dropset" data-i="${i}">${IC.abajo}${L.paraBajar(x).otra ? 'Bajar otra vez' : 'Dropset'}</button>`}</div>${listo && mejora(e, x, ej, i)}</section>`;
 }
 // Al acabar un ejercicio: qué ha cambiado desde la última vez. Se queda ahí, entre ese y el siguiente.
 function mejora(e, x, ej, i) {
@@ -220,7 +220,7 @@ export function teclado(e, ui) {
   const { i, j, campo } = ui.tecla, x = e.activa.ejercicios[i], ej = L.buscarEjercicio(e, x.ej);
   const t = (v, c, r) => html`<button data-a="tecla" data-v="${v}" class="${c || ''}" ${r && html`aria-label="${r}"`}>${c === 'fn' || c === 'ok' ? '' : v}</button>`;
   const fn = (v, i2, r, c = 'fn') => html`<button data-a="tecla" data-v="${v}" class="${c}" aria-label="${r}">${i2}</button>`;
-  return html`<div class="tec-cab"><span><b>${ej.nombre}</b><small>${campo === 'kg' ? TIPOS[ej.tipo].ayuda : ej.uni ? `repeticiones con cada ${L.miembroDe(ej)}` : L.unidadDe(ej.tipo).varias}, serie ${j + 1}</small></span><button class="redondo" data-a="cerrar-teclado" aria-label="Cerrar teclado">${IC.abajo}</button></div>
+  return html`<div class="tec-cab"><span><b>${ej.nombre}</b><small>${campo === 'kg' ? TIPOS[ej.tipo].ayuda : ej.uni ? `repeticiones con cada ${L.miembroDe(ej)}` : L.unidadDe(ej.tipo).varias}, ${L.esBajada(x.series[j]) ? 'bajada' : 'serie'} ${L.esBajada(x.series[j]) ? L.conBajadas(x.series.slice(0, j + 1)).at(-1).length - 1 : j + 1}</small></span><button class="redondo" data-a="cerrar-teclado" aria-label="Cerrar teclado">${IC.abajo}</button></div>
     <div class="teclas">${t(1)}${t(2)}${t(3)}${fn('menos', IC.menos, 'Bajar')}${t(4)}${t(5)}${t(6)}${fn('mas', IC.mas, 'Subir')}${t(7)}${t(8)}${t(9)}${campo === 'kg' && ej.tipo === 'barra' ? fn('discos', html`${IC.pesa}<small>Discos</small>`, 'Calcular discos') : html`<span></span>`}${campo === 'kg' ? t(',') : html`<span></span>`}${t(0)}${fn('borrar', IC.borrar, 'Borrar')}${campo === 'kg' ? fn('ok', L.unidadDe(ej.tipo).columna, `Pasar a ${L.unidadDe(ej.tipo).varias}`, 'ok') : fn('ok', IC.hecho, 'Serie hecha', 'ok')}</div>`;
 }
 export const descanso = (d, ahora) => html`<i class="barra"><i style="width:${Math.max(0, Math.min(100, ((d.fin - ahora) / d.total) * 100))}%"></i></i><button data-a="mas-descanso" data-s="-15" aria-label="Quitar 15 segundos">−15</button><div role="timer"><small>Descanso</small><b>${L.crono(d.fin - ahora)}</b></div><button data-a="mas-descanso" data-s="15" aria-label="Añadir 15 segundos">+15</button><button class="saltar" data-a="saltar">Saltar</button>`;
@@ -365,7 +365,7 @@ export const biblioteca = (e, ui, sub, ahora) => {
 };
 function seriesHechas(tipo, series) {
   let n = 0;
-  return L.agrupar(series).map((s) => { if (s.t !== 'C') n++; return html`<li class="${s.lista.length > 1 ? 'larga' : ''}">${s.fallo ? html`<span class="num equis" role="img" aria-label="Serie fallada">${IC.quitar}</span>` : html`<span class="num t${s.t}">${s.t === 'N' ? n : s.t.toUpperCase()}</span>`}${s.lista.length > 1 ? L.textoSerie(tipo, { kg: s.kg, reps: s.lista.join('-') }) : L.textoSerie(tipo, s)}</li>`; });
+  return L.agrupar(series).map((s) => { if (s.t !== 'C') n++; return html`<li class="${s.lista.length > 1 || s.bajadas ? 'larga' : ''}">${s.fallo ? html`<span class="num equis" role="img" aria-label="Serie fallada">${IC.quitar}</span>` : html`<span class="num t${s.t}">${s.t === 'N' ? n : s.t.toUpperCase()}</span>`}${s.lista.length > 1 ? L.textoSerie(tipo, { kg: s.kg, reps: s.lista.join('-') }) : s.bajadas ? html`<span>${[s, ...s.bajadas].map((y, k) => html`${k ? ' ' : ''}<span class="junto">${k ? '→ ' : ''}${L.textoSerie(tipo, y)}</span>`)}</span>` : L.textoSerie(tipo, s)}</li>`; });
 }
 export function ejercicio(e, ui, id, ahora = Date.now()) {
   const ej = L.buscarEjercicio(e, id);
